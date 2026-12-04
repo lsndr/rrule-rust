@@ -1,10 +1,6 @@
 import { DateTime, RRuleSet } from '../../src';
 import { describe, it, expect } from 'vitest';
 
-/**
- * Guards that recurrence expansion uses current IANA tzdata (see #849).
- * Offsets come from the bundled Rust tzdata, not from Node's ICU data.
- */
 describe('IANA tzdata', () => {
   const expand = (dtstart: string, from: string, to: string) =>
     RRuleSet.fromString(`${dtstart}\nRRULE:FREQ=WEEKLY;BYDAY=MO`)

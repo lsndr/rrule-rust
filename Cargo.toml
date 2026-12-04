@@ -24,6 +24,6 @@ napi-build = "2.3.2"
 lto = true
 strip = "symbols"
 
-# Vendored with current tzdata, see lib/vendor/chrono-tz/VENDORED.md
+# See lib/vendor/chrono-tz/VENDORED.md
 [patch.crates-io]
 chrono-tz = { path = "lib/vendor/chrono-tz" }

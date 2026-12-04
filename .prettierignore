@@ -7,3 +7,4 @@ target
 /coverage
 /dist
 /src/lib
+/lib/vendor

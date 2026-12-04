@@ -1206,7 +1206,7 @@ pub enum Tz {
     /// Zulu
     Zulu,
 }
-static TIMEZONES: ::phf::Map<&'static str, Tz> =
+static TIMEZONES: ::phf::Map<&'static str, Tz> = 
 ::phf::Map {
     key: 16287231350648472473,
     disps: &[

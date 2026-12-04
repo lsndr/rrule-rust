@@ -29,8 +29,8 @@ jobs:
         with:
           token: ${{ secrets.TZDATA_PR_TOKEN }}
           branch: feat/tzdata-${{ steps.update.outputs.version }}
-          commit-message: 'feat(deps): update IANA tzdata to ${{ steps.update.outputs.version }}'
-          title: 'feat(deps): update IANA tzdata to ${{ steps.update.outputs.version }}'
+          commit-message: 'feat: update IANA tzdata to ${{ steps.update.outputs.version }}'
+          title: 'feat: update IANA tzdata to ${{ steps.update.outputs.version }}'
           body: |
             Updates the tzdata bundled in `lib/vendor/chrono-tz` to IANA release
             [${{ steps.update.outputs.version }}](https://data.iana.org/time-zones/releases/)

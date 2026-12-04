@@ -8,8 +8,7 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: true
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 jobs:
   update:
     name: Update tzdata
@@ -28,10 +27,7 @@ jobs:
       - name: Create pull request
         uses: peter-evans/create-pull-request@v8
         with:
-          # PRs opened with the default GITHUB_TOKEN do not trigger other
-          # workflows, so CI would not run on them. Set TZDATA_PR_TOKEN (a PAT
-          # or GitHub App token with contents/pull-requests write) to fix that.
-          token: ${{ secrets.TZDATA_PR_TOKEN || github.token }}
+          token: ${{ secrets.TZDATA_PR_TOKEN }}
           branch: chore/tzdata-${{ steps.update.outputs.version }}
           commit-message: 'fix(deps): update IANA tzdata to ${{ steps.update.outputs.version }}'
           title: 'fix(deps): update IANA tzdata to ${{ steps.update.outputs.version }}'

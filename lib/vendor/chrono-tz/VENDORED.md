@@ -8,8 +8,7 @@ version through `[patch.crates-io]`, so the `rrule` crate uses it too.
 - IANA tzdata: 2026f
 
 The only local changes are `tz/` (IANA source files), the `src/prebuilt/`
-tables generated from it, `rustfmt.toml` (keeps the root formatter out) and
-this file.
+tables generated from it, and this file.
 
 ## Why
 

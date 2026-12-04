@@ -170,7 +170,6 @@ jobs:
             target: x86_64-apple-darwin
             architecture: x64
         node:
-          - '20'
           - '22'
           - '24'
           - '26'
@@ -209,7 +208,6 @@ jobs:
           - aarch64-unknown-linux-musl
           - armv7-unknown-linux-gnueabihf
         node:
-          - '20'
           - '22'
           - '24'
           - '26'

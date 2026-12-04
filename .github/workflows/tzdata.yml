@@ -1,0 +1,42 @@
+name: 'Update IANA tzdata'
+on:
+  schedule:
+    # Mondays, 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch: null
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  update:
+    name: Update tzdata
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup toolchain
+        # Installs the toolchain pinned in rust-toolchain.toml
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Update tzdata
+        id: update
+        run: |
+          version="$(bash ./scripts/update-tzdata.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.TZDATA_PR_TOKEN }}
+          branch: feat/tzdata-${{ steps.update.outputs.version }}
+          commit-message: 'feat: update IANA tzdata to ${{ steps.update.outputs.version }}'
+          title: 'feat: update IANA tzdata to ${{ steps.update.outputs.version }}'
+          body: |
+            Updates the tzdata bundled in `lib/vendor/chrono-tz` to IANA release
+            [${{ steps.update.outputs.version }}](https://data.iana.org/time-zones/releases/)
+            and regenerates its lookup tables (`scripts/update-tzdata.sh`).
+
+            Release notes: `lib/vendor/chrono-tz/tz/NEWS`.
+          add-paths: |
+            lib/vendor/chrono-tz
+          delete-branch: true

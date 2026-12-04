@@ -103,6 +103,7 @@
     "lint": "eslint --max-warnings=0 && cargo clippy -- -Dwarnings",
     "lint:fix": "eslint --max-warnings=0 --fix && cargo clippy --fix --allow-dirty",
     "prepare": "husky",
-    "prepublishOnly": "npm run build && napi prepublish -t npm"
+    "prepublishOnly": "npm run build && napi prepublish -t npm",
+    "tzdata:update": "bash ./scripts/update-tzdata.sh"
   }
 }

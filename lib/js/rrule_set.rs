@@ -286,9 +286,6 @@ impl RRuleSet {
     Ok(self.rrule_set.to_string())
   }
 
-  // The iterator owns everything it needs. Do not make it borrow from the set
-  // with `Reference::share_with`: that keeps every iterator alive as long as the
-  // set, and overflows the stack when the set is finalized.
   #[napi]
   pub fn iterator(&self, skip: Option<i32>) -> napi::Result<RRuleSetIterator> {
     let iterator = self

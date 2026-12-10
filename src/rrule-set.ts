@@ -643,22 +643,27 @@ export class RRuleSet<
       values: [] as DT[],
       done: false,
     });
-    let cacheIndex = 0;
+    let index = 0;
+    let position = 0;
 
     let iterAndStore: [RRuleSetIterator, Int32Array] | undefined;
 
     const getIterAndStore = () => {
-      return (iterAndStore ??= [
-        this.toRust().iterator(cache.values.length),
-        new Int32Array(7),
-      ]);
+      if (!iterAndStore) {
+        position = index;
+        iterAndStore = [this.toRust().iterator(index), new Int32Array(7)];
+      }
+
+      return iterAndStore;
     };
 
     return {
       next: () => {
-        const cachedValue = cache.values[cacheIndex++];
+        const cachedValue = cache.values[index];
 
         if (cachedValue) {
+          index++;
+
           return {
             done: false,
             value: cachedValue,
@@ -671,7 +676,12 @@ export class RRuleSet<
         }
 
         const [iter, store] = getIterAndStore();
-        const next = iter.next(store);
+        let next = iter.next(store);
+
+        while (next && position < index) {
+          next = iter.next(store);
+          position++;
+        }
 
         if (!next) {
           cache.done = true;
@@ -684,6 +694,8 @@ export class RRuleSet<
 
         const value = DateTime.fromInt32Array<DT>(next === true ? store : next);
         cache.values.push(value);
+        index++;
+        position++;
 
         return {
           done: false,

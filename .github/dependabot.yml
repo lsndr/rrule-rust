@@ -14,6 +14,9 @@ updates:
         patterns:
           - 'emnapi'
           - '@emnapi/*'
+      napi:
+        patterns:
+          - '@napi-rs/*'
   - package-ecosystem: 'cargo'
     target-branch: 'next'
     directory: '/'

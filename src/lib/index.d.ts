@@ -49,8 +49,16 @@ export declare class RRuleSet {
 }
 
 export declare class RRuleSetIterator {
-  next(store: Int32Array): boolean | Int32Array | null
-  next(): Int32Array | null
+  /**
+   * Fills `store` with as many occurrences as it can hold (7 integers each)
+   * and returns how many were written. Fewer than fit means the set has ended.
+   */
+  next(store: Int32Array): number
+  /**
+   * Under wasm writes to `store` do not reach JS, so the occurrences are
+   * returned in a new array. `store` only tells how many are wanted.
+   */
+  next(store: Int32Array): Int32Array
 }
 
 export declare enum Frequency {

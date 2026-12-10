@@ -2,10 +2,10 @@ import * as b from 'benny';
 import * as Node from 'rrule';
 import * as Rust from '../src';
 
-function buildRust(tzid: string) {
+function buildRust(tzid: string, count: number) {
   const rrule = new Rust.RRule({
     frequency: Rust.Frequency.Daily,
-    count: 30,
+    count,
     interval: 1,
   });
   const setCached = new Rust.RRuleSet({
@@ -30,12 +30,12 @@ function buildRust(tzid: string) {
   };
 }
 
-function buildNode(tzid: string) {
+function buildNode(tzid: string, count: number) {
   const rruleCached = new Node.RRule({
     freq: Node.RRule.DAILY,
     dtstart: new Date(Date.UTC(2023, 2, 21, 23, 59, 0)),
     tzid,
-    count: 30,
+    count,
     interval: 1,
   });
   const setCached = new Node.RRuleSet();
@@ -45,7 +45,7 @@ function buildNode(tzid: string) {
     freq: Node.RRule.DAILY,
     dtstart: new Date(Date.UTC(2023, 2, 21, 23, 59, 0)),
     tzid,
-    count: 30,
+    count,
     interval: 1,
   });
   rruleNoCache._cache = null;
@@ -61,9 +61,13 @@ function buildNode(tzid: string) {
   };
 }
 
-function suite(tzid: string) {
-  const rust = buildRust(tzid);
-  const node = buildNode(tzid);
+function suite(tzid: string, count: number) {
+  const rust = buildRust(tzid, count);
+  const node = buildNode(tzid, count);
+  const after = Rust.DateTime.local(2023, 3, 1, 0, 0, 0);
+  const before = Rust.DateTime.local(2023, 3, 10, 0, 0, 0);
+  // The native binding without the JS wrapper around it
+  const raw = rust.setNoCache.toRust();
 
   return [
     b.add('rruleSet.all() (rust)', () => {
@@ -72,6 +76,12 @@ function suite(tzid: string) {
     b.add('...rruleSet (rust)', () => {
       // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- Required for benchmark
       [...rust.setNoCache];
+    }),
+    b.add('rruleSet.between() (rust)', () => {
+      rust.setNoCache.between(after, before);
+    }),
+    b.add('rruleSet.all() (rust, native only)', () => {
+      raw.all();
     }),
     b.add('rruleSet.all() (rust, cache)', () => {
       rust.setCached.all();
@@ -98,7 +108,15 @@ function suite(tzid: string) {
   ];
 }
 
-Promise.all([
-  b.suite('UTC TZ', ...suite('UTC')),
-  b.suite('Other TZ', ...suite('Pacific/Kiritimati')),
-]).catch(console.error);
+// One suite at a time, so that they do not compete for the CPU
+async function main() {
+  for (const count of [30, 365]) {
+    await b.suite(`UTC TZ, ${count} dates`, ...suite('UTC', count));
+    await b.suite(
+      `Other TZ, ${count} dates`,
+      ...suite('Pacific/Kiritimati', count),
+    );
+  }
+}
+
+main().catch(console.error);

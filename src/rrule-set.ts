@@ -11,6 +11,9 @@ import { ExDate, type ExDateLike } from './exdate';
 import { RDate, type RDateLike } from './rdate';
 import { OperationCache } from './cache';
 
+/** Most occurrences the iterator asks Rust for at once. */
+const MAX_BATCH_SIZE = 32;
+
 /**
  * Interface for controlling caching behavior of RRuleSet operations.
  *
@@ -645,13 +648,43 @@ export class RRuleSet<
     });
     let cacheIndex = 0;
 
-    let iterAndStore: [RRuleSetIterator, Int32Array] | undefined;
+    // Occurrences are fetched from Rust in batches
+    let rust: RRuleSetIterator | undefined;
+    let batch = new Int32Array(0);
+    let batchLength = 0;
+    let batchOffset = 0;
+    let batchSize = 1;
+    let exhausted = false;
 
-    const getIterAndStore = () => {
-      return (iterAndStore ??= [
-        this.toRust().iterator(cache.values.length),
-        new Int32Array(7),
-      ]);
+    const fetch = (): boolean => {
+      if (!rust) {
+        rust = this.toRust().iterator(cache.values.length);
+      } else if (exhausted) {
+        return false;
+      }
+
+      // Start with one, so that taking only the first occurrence does not pay
+      // for more, and grow for those who keep iterating.
+      if (batch.length < batchSize * 7) {
+        batch = new Int32Array(batchSize * 7);
+      }
+
+      // The generated types list both platforms, so TS would only see the first.
+      const result = rust.next(batch) as number | Int32Array;
+
+      if (typeof result === 'number') {
+        batchLength = result * 7;
+      } else {
+        // wasm returns a new array instead of filling `batch`
+        batch.set(result);
+        batchLength = result.length;
+      }
+
+      batchOffset = 0;
+      exhausted = batchLength < batchSize * 7;
+      batchSize = Math.min(batchSize * 2, MAX_BATCH_SIZE);
+
+      return batchLength > 0;
     };
 
     return {
@@ -663,17 +696,9 @@ export class RRuleSet<
             done: false,
             value: cachedValue,
           };
-        } else if (cache.done) {
-          return {
-            done: true as const,
-            value: undefined,
-          };
         }
 
-        const [iter, store] = getIterAndStore();
-        const next = iter.next(store);
-
-        if (!next) {
+        if (cache.done || (batchOffset >= batchLength && !fetch())) {
           cache.done = true;
 
           return {
@@ -682,7 +707,18 @@ export class RRuleSet<
           };
         }
 
-        const value = DateTime.fromInt32Array<DT>(next === true ? store : next);
+        const start = batchOffset;
+        batchOffset += 7;
+
+        const value = DateTime.fromNumbers<DT>(
+          batch[start]!,
+          batch[start + 1]!,
+          batch[start + 2]!,
+          batch[start + 3]!,
+          batch[start + 4]!,
+          batch[start + 5]!,
+          batch[start + 6]!,
+        );
         cache.values.push(value);
 
         return {

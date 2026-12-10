@@ -2,7 +2,8 @@ use crate::rrule::{
   datetime::{self},
   exdate,
 };
-use napi::bindgen_prelude::Int32Array;
+use napi::bindgen_prelude::Int32ArraySlice;
+use napi::Env;
 use napi_derive::napi;
 
 #[napi(js_name = "ExDate")]
@@ -13,7 +14,7 @@ pub struct ExDate {
 #[napi]
 impl ExDate {
   #[napi(constructor)]
-  pub fn new(dates: Int32Array, tzid: Option<String>) -> napi::Result<Self> {
+  pub fn new(dates: Int32ArraySlice<'_>, tzid: Option<String>) -> napi::Result<Self> {
     let tzid: Option<chrono_tz::Tz> = match tzid {
       Some(tzid) => Some(
         tzid
@@ -23,16 +24,10 @@ impl ExDate {
       None => None,
     };
 
-    let mut datetimes = Vec::<datetime::DateTime>::new();
-
-    for chunk in dates.chunks(7) {
-      datetimes.push(
-        (
-          chunk[0], chunk[1], chunk[2], chunk[3], chunk[4], chunk[5], chunk[6],
-        )
-          .into(),
-      );
-    }
+    let datetimes = dates
+      .chunks(datetime::DateTime::INTS)
+      .map(datetime::DateTime::from)
+      .collect();
 
     let exdate = exdate::ExDate::new(datetimes, tzid, None)
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
@@ -41,28 +36,15 @@ impl ExDate {
   }
 
   #[napi(getter)]
-  pub fn values(&self) -> napi::Result<Int32Array> {
-    let mut arr = Vec::new();
+  pub fn values<'env>(&self, env: &'env Env) -> napi::Result<Int32ArraySlice<'env>> {
+    let values = self.exdate.values();
+    let mut arr = Vec::with_capacity(values.len() * datetime::DateTime::INTS);
 
-    for datetime in self.exdate.values().iter() {
-      arr.push(datetime.year() as i32);
-      arr.push(datetime.month() as i32);
-      arr.push(datetime.day() as i32);
-
-      if let Some(time) = datetime.time() {
-        arr.push(time.hour() as i32);
-        arr.push(time.minute() as i32);
-        arr.push(time.second() as i32);
-        arr.push(time.offset().unwrap_or(-1));
-      } else {
-        arr.push(-1);
-        arr.push(-1);
-        arr.push(-1);
-        arr.push(-1);
-      }
+    for datetime in values.iter() {
+      datetime.push_ints(&mut arr);
     }
 
-    Ok(Int32Array::new(arr))
+    Int32ArraySlice::copy_from(env, arr)
   }
 
   #[napi(getter)]

@@ -7,7 +7,6 @@ use chrono::Offset;
 use chrono::TimeZone;
 use chrono::Timelike;
 use chrono_tz::GapInfo;
-use napi::bindgen_prelude::Int32Array;
 
 use crate::rrule::time::Time;
 use crate::rrule::value_type::ValueType;
@@ -35,6 +34,41 @@ impl DateTime {
 
   pub fn time(&self) -> &Option<Time> {
     &self.time
+  }
+
+  /// Number of integers that represent one datetime in JS.
+  pub const INTS: usize = 7;
+
+  /// Writes `year, month, day, hour, minute, second, offset` into the first
+  /// [`Self::INTS`] elements of `out`. Missing parts are `-1`.
+  #[inline]
+  pub fn write_ints(&self, out: &mut [i32]) {
+    let (hour, minute, second, offset) = match &self.time {
+      Some(time) => (
+        time.hour as i32,
+        time.minute as i32,
+        time.second as i32,
+        time.offset.unwrap_or(-1),
+      ),
+      None => (-1, -1, -1, -1),
+    };
+
+    out[..Self::INTS].copy_from_slice(&[
+      self.year as i32,
+      self.month as i32,
+      self.day as i32,
+      hour,
+      minute,
+      second,
+      offset,
+    ]);
+  }
+
+  #[inline]
+  pub fn push_ints(&self, out: &mut Vec<i32>) {
+    let mut ints = [0; Self::INTS];
+    self.write_ints(&mut ints);
+    out.extend_from_slice(&ints);
   }
 
   pub fn to_datetime(
@@ -184,35 +218,10 @@ impl From<(i32, i32, i32, i32, i32, i32, i32)> for DateTime {
   }
 }
 
-impl From<Int32Array> for DateTime {
-  fn from(arr: Int32Array) -> Self {
-    let year = arr[0] as u32;
-    let month = arr[1] as u32;
-    let day = arr[2] as u32;
-    let hour = arr[3];
-    let minute = arr[4];
-    let second = arr[5];
-    let offset = match arr[6] {
-      -1 => None,
-      offset => Some(offset),
-    };
-
-    let time = match hour {
-      -1 => None,
-      _ => Some(Time {
-        hour: hour as u32,
-        minute: minute as u32,
-        second: second as u32,
-        offset,
-      }),
-    };
-
-    DateTime {
-      year,
-      month,
-      day,
-      time,
-    }
+/// Reads the wire format shared with JS, see [`DateTime::write_ints`].
+impl From<&[i32]> for DateTime {
+  fn from(arr: &[i32]) -> Self {
+    DateTime::from((arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6]))
   }
 }
 
@@ -265,32 +274,6 @@ impl From<&chrono::DateTime<rrule::Tz>> for DateTime {
         offset: Some(offset),
       }),
     }
-  }
-}
-
-impl From<&DateTime> for Int32Array {
-  fn from(val: &DateTime) -> Self {
-    Int32Array::from(vec![
-      val.year as i32,
-      val.month as i32,
-      val.day as i32,
-      match &val.time {
-        Some(time) => time.hour as i32,
-        None => -1,
-      },
-      match &val.time {
-        Some(time) => time.minute as i32,
-        None => -1,
-      },
-      match &val.time {
-        Some(time) => time.second as i32,
-        None => -1,
-      },
-      match &val.time {
-        Some(time) => time.offset.unwrap_or(-1),
-        None => -1,
-      },
-    ])
   }
 }
 

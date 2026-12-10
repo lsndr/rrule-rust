@@ -155,10 +155,8 @@ impl RRuleSet {
 
   #[napi]
   pub fn all(&self, limit: Option<i32>) -> napi::Result<Int32Array> {
-    let mut arr = match limit {
-      Some(l) => Vec::<i32>::with_capacity((l as usize) * 7),
-      None => Vec::<i32>::with_capacity(700),
-    };
+    let capacity = limit.map_or(100, |l| l.clamp(0, 1000) as usize);
+    let mut arr = Vec::<i32>::with_capacity(capacity * 7);
 
     let iter = self
       .rrule_set

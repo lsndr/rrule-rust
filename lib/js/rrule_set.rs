@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::iter::Skip;
 
 use super::exdate::ExDate;
@@ -5,12 +6,10 @@ use super::rdate::RDate;
 use super::rrule::RRule;
 use crate::rrule::datetime::DateTime;
 use crate::rrule::dtstart::DtStart;
+use crate::rrule::rrule_set::ToRRuleSet;
 use crate::rrule::value_type::ValueType;
 use crate::rrule::{exdate, rdate, rrule, rrule_set};
-#[cfg(not(target_family = "wasm"))]
-use napi::bindgen_prelude::{Int32Array, Int32ArraySlice, Reference, SharedReference};
-#[cfg(target_family = "wasm")]
-use napi::bindgen_prelude::{Int32Array, Reference, SharedReference};
+use napi::bindgen_prelude::Int32ArraySlice;
 use napi::Env;
 use napi_derive::napi;
 use replace_with::replace_with_or_abort_and_return;
@@ -18,13 +17,41 @@ use replace_with::replace_with_or_abort_and_return;
 #[napi(js_name = "RRuleSet")]
 pub struct RRuleSet {
   rrule_set: rrule_set::RRuleSet,
+  /// `rrule_set` converted and validated for iteration. Built on first use and
+  /// must be reset whenever `rrule_set` changes.
+  built: OnceCell<Box<::rrule::RRuleSet>>,
+}
+
+impl RRuleSet {
+  fn from_core(rrule_set: rrule_set::RRuleSet) -> Self {
+    Self {
+      rrule_set,
+      built: OnceCell::new(),
+    }
+  }
+
+  fn iterate(&self) -> napi::Result<rrule_set::RRuleSetIterator> {
+    let built = match self.built.get() {
+      Some(built) => built,
+      None => {
+        let built = self
+          .rrule_set
+          .to_rrule_set()
+          .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
+
+        self.built.get_or_init(|| Box::new(built))
+      }
+    };
+
+    Ok(self.rrule_set.iterator(built))
+  }
 }
 
 #[napi]
 impl RRuleSet {
   #[napi(constructor)]
   pub fn new(
-    dtstart: Int32Array,
+    dtstart: Int32ArraySlice<'_>,
     tzid: Option<String>,
     dtstart_value: Option<String>,
     #[napi(ts_arg_type = "(readonly RRule[]) | undefined | null")] rrules: Option<Vec<&RRule>>,
@@ -46,7 +73,7 @@ impl RRuleSet {
       .transpose()
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
 
-    let dtstart = DtStart::new(dtstart.into(), tzid, dtstat_value)
+    let dtstart = DtStart::new(DateTime::from(&*dtstart), tzid, dtstat_value)
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
 
     let rrules: Vec<rrule::RRule> = rrules
@@ -83,7 +110,7 @@ impl RRuleSet {
       .set_rdates(rdates)
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
 
-    Ok(Self { rrule_set })
+    Ok(Self::from_core(rrule_set))
   }
 
   #[napi(getter)]
@@ -92,8 +119,11 @@ impl RRuleSet {
   }
 
   #[napi(getter)]
-  pub fn dtstart(&self) -> napi::Result<Int32Array> {
-    Ok(self.rrule_set.dtstart().value().into())
+  pub fn dtstart<'env>(&self, env: &'env Env) -> napi::Result<Int32ArraySlice<'env>> {
+    let mut ints = [0; DateTime::INTS];
+    self.rrule_set.dtstart().value().write_ints(&mut ints);
+
+    Int32ArraySlice::copy_from(env, ints)
   }
 
   #[napi(getter, ts_return_type = "RRule[]")]
@@ -150,46 +180,29 @@ impl RRuleSet {
       .parse()
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
 
-    Ok(Self { rrule_set })
+    Ok(Self::from_core(rrule_set))
   }
 
   #[napi]
-  pub fn all(&self, limit: Option<i32>) -> napi::Result<Int32Array> {
-    let mut arr = match limit {
-      Some(l) => Vec::<i32>::with_capacity((l as usize) * 7),
-      None => Vec::<i32>::with_capacity(700),
-    };
+  pub fn all<'env>(
+    &self,
+    env: &'env Env,
+    limit: Option<i32>,
+  ) -> napi::Result<Int32ArraySlice<'env>> {
+    let capacity = limit.map_or(100, |l| l.clamp(0, 1000) as usize);
+    let mut arr = Vec::<i32>::with_capacity(capacity * DateTime::INTS);
 
-    let iter = self
-      .rrule_set
-      .iterator()
-      .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
-
-    for (index, datetime) in iter.enumerate() {
+    for (index, datetime) in self.iterate()?.enumerate() {
       if let Some(limit) = limit {
         if index as i32 >= limit {
           break;
         }
       }
 
-      arr.push(datetime.year() as i32);
-      arr.push(datetime.month() as i32);
-      arr.push(datetime.day() as i32);
-
-      if let Some(time) = datetime.time() {
-        arr.push(time.hour() as i32);
-        arr.push(time.minute() as i32);
-        arr.push(time.second() as i32);
-        arr.push(time.offset().unwrap_or(-1));
-      } else {
-        arr.push(-1);
-        arr.push(-1);
-        arr.push(-1);
-        arr.push(-1);
-      }
+      datetime.push_ints(&mut arr);
     }
 
-    Ok(Int32Array::new(arr))
+    Int32ArraySlice::copy_from(env, arr)
   }
 
   fn is_after(&self, timestamp: i64, after_timestamp: i64, inclusive: Option<bool>) -> bool {
@@ -213,30 +226,26 @@ impl RRuleSet {
   }
 
   #[napi]
-  pub fn between(
+  pub fn between<'env>(
     &self,
-    after_datetime: Int32Array,
-    before_datetime: Int32Array,
+    env: &'env Env,
+    after_datetime: Int32ArraySlice<'_>,
+    before_datetime: Int32ArraySlice<'_>,
     inclusive: Option<bool>,
-  ) -> napi::Result<Int32Array> {
+  ) -> napi::Result<Int32ArraySlice<'env>> {
     let mut arr = Vec::<i32>::new();
 
     let timezone = self.rrule_set.dtstart().derive_timezone();
-    let after_timestamp = DateTime::from(after_datetime)
+    let after_timestamp = DateTime::from(&*after_datetime)
       .to_datetime(&timezone)
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
       .timestamp_millis();
-    let before_timestamp = DateTime::from(before_datetime)
+    let before_timestamp = DateTime::from(&*before_datetime)
       .to_datetime(&timezone)
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
       .timestamp_millis();
 
-    let iterator = self
-      .rrule_set
-      .iterator()
-      .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?;
-
-    for date in iterator {
+    for date in self.iterate()? {
       let date_timestamp = date
         .to_datetime(&timezone)
         .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
@@ -245,27 +254,13 @@ impl RRuleSet {
       let is_before = self.is_before(date_timestamp, before_timestamp, inclusive);
 
       if is_after && is_before {
-        arr.push(date.year() as i32);
-        arr.push(date.month() as i32);
-        arr.push(date.day() as i32);
-
-        if let Some(time) = date.time() {
-          arr.push(time.hour() as i32);
-          arr.push(time.minute() as i32);
-          arr.push(time.second() as i32);
-          arr.push(time.offset().unwrap_or(-1));
-        } else {
-          arr.push(-1);
-          arr.push(-1);
-          arr.push(-1);
-          arr.push(-1);
-        }
+        date.push_ints(&mut arr);
       } else if !is_before {
         break;
       }
     }
 
-    Ok(Int32Array::new(arr))
+    Int32ArraySlice::copy_from(env, arr)
   }
 
   #[napi]
@@ -278,6 +273,7 @@ impl RRuleSet {
         Err(e) => (Some(e), set),
       }
     });
+    self.built = OnceCell::new();
 
     Ok(self)
   }
@@ -288,19 +284,8 @@ impl RRuleSet {
   }
 
   #[napi]
-  pub fn iterator(
-    &self,
-    this: Reference<RRuleSet>,
-    env: Env,
-    skip: Option<i32>,
-  ) -> napi::Result<RRuleSetIterator> {
-    let iterator = this.share_with(env, |set: &mut RRuleSet| {
-      set
-        .rrule_set
-        .iterator()
-        .map(|iter| iter.skip(skip.unwrap_or(0) as usize))
-        .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))
-    })?;
+  pub fn iterator(&self, skip: Option<i32>) -> napi::Result<RRuleSetIterator> {
+    let iterator = self.iterate()?.skip(skip.unwrap_or(0) as usize);
 
     Ok(RRuleSetIterator { iterator })
   }
@@ -308,53 +293,50 @@ impl RRuleSet {
 
 #[napi]
 pub struct RRuleSetIterator {
-  iterator: SharedReference<RRuleSet, Skip<rrule_set::RRuleSetIterator>>,
+  iterator: Skip<rrule_set::RRuleSetIterator>,
 }
 
 #[napi]
 impl RRuleSetIterator {
-  #[napi(ts_return_type = "boolean | Int32Array | null")]
+  /// Fills `store` with as many occurrences as it can hold (7 integers each)
+  /// and returns how many were written. Fewer than fit means the set has ended.
+  #[napi]
   #[allow(clippy::should_implement_trait)]
   #[cfg(not(target_family = "wasm"))]
-  pub fn next(&mut self, mut store: Int32ArraySlice<'_>) -> bool {
-    let next = self.iterator.next();
+  pub fn next(&mut self, mut store: Int32ArraySlice<'_>) -> u32 {
+    // SAFETY: `store` is only borrowed for this call and no JS runs meanwhile.
+    let data: &mut [i32] = unsafe { store.as_mut() };
+    let mut count = 0;
 
-    match next {
-      Some(dt) => unsafe {
-        let data: &mut [i32] = store.as_mut();
+    for ints in data.chunks_exact_mut(DateTime::INTS) {
+      let Some(datetime) = self.iterator.next() else {
+        break;
+      };
 
-        // TODO: remove code duplication
-        data[0] = dt.year() as i32;
-        data[1] = dt.month() as i32;
-        data[2] = dt.day() as i32;
-
-        if let Some(time) = dt.time() {
-          data[3] = time.hour() as i32;
-          data[4] = time.minute() as i32;
-          data[5] = time.second() as i32;
-          data[6] = time.offset().unwrap_or(-1);
-        } else {
-          data[3] = -1;
-          data[4] = -1;
-          data[5] = -1;
-          data[6] = -1;
-        }
-
-        true
-      },
-      None => false,
+      datetime.write_ints(ints);
+      count += 1;
     }
+
+    count
   }
 
+  /// Under wasm writes to `store` do not reach JS, so the occurrences are
+  /// returned in a new array. `store` only tells how many are wanted.
   #[napi]
   #[allow(clippy::should_implement_trait)]
   #[cfg(target_family = "wasm")]
-  pub fn next(&mut self) -> Option<Int32Array> {
-    let next = self.iterator.next();
+  pub fn next<'env>(
+    &mut self,
+    env: &'env Env,
+    store: Int32ArraySlice<'_>,
+  ) -> napi::Result<Int32ArraySlice<'env>> {
+    let wanted = store.len() / DateTime::INTS;
+    let mut arr = Vec::with_capacity(wanted * DateTime::INTS);
 
-    match next {
-      Some(dt) => Some((&dt).into()),
-      None => None,
+    for datetime in self.iterator.by_ref().take(wanted) {
+      datetime.push_ints(&mut arr);
     }
+
+    Int32ArraySlice::copy_from(env, arr)
   }
 }

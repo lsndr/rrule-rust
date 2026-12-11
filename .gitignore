@@ -185,6 +185,7 @@ $RECYCLE.BIN/
 
 /target
 /lib/vendor/chrono-tz/target
+/lib/vendor/rrule/target
 
 .pnp.*
 .yarn/*

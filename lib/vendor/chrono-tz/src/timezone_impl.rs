@@ -243,6 +243,56 @@ impl Span {
     }
 }
 
+/// A stretch of local time in which every time maps to the same single offset.
+///
+/// Lets callers that resolve many nearby local times skip the binary search.
+/// Local addition to the vendored copy, see `VENDORED.md`.
+#[derive(Copy, Clone, Debug)]
+pub struct LocalWindow {
+    begin: i64,
+    end: i64,
+    offset: TzOffset,
+}
+
+impl LocalWindow {
+    /// The offset of `local`, if it falls inside this window.
+    #[inline]
+    pub fn offset_for(&self, local: &NaiveDateTime) -> Option<TzOffset> {
+        let timestamp = local.and_utc().timestamp();
+
+        (self.begin <= timestamp && timestamp < self.end).then_some(self.offset)
+    }
+}
+
+impl Tz {
+    /// The window around `local`, or `None` if `local` is ambiguous or does not exist.
+    pub fn local_window(&self, local: &NaiveDateTime) -> Option<LocalWindow> {
+        let timestamp = local.and_utc().timestamp();
+        let timespans = self.timespans();
+        let index = binary_search(0, timespans.len(), |i| {
+            timespans.local_span(i).cmp(timestamp)
+        })
+        .ok()?;
+
+        // Cut off the parts that overlap with the neighbouring spans.
+        let span = timespans.local_span(index);
+        let mut begin = span.begin.unwrap_or(i64::MIN);
+        let mut end = span.end.unwrap_or(i64::MAX);
+        if index > 0 {
+            begin = begin.max(timespans.local_span(index - 1).end.unwrap_or(i64::MIN));
+        }
+        if index + 1 < timespans.len() {
+            end = end.min(timespans.local_span(index + 1).begin.unwrap_or(i64::MAX));
+        }
+
+        (begin <= timestamp && timestamp < end).then(|| LocalWindow {
+            begin,
+            end,
+            offset: TzOffset::new(*self, timespans.get(index)),
+        })
+    }
+}
+
 #[derive(Copy, Clone)]
 pub struct FixedTimespanSet {
     pub first: FixedTimespan,

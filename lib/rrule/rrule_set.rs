@@ -143,11 +143,13 @@ impl RRuleSet {
     properties
   }
 
-  pub fn iterator(&self) -> Result<RRuleSetIterator, String> {
-    Ok(RRuleSetIterator {
+  /// Iterates over `built`, which must be the result of `self.to_rrule_set()`.
+  /// Building and validating it is not free, so callers keep it around.
+  pub fn iterator(&self, built: &rrule::RRuleSet) -> RRuleSetIterator {
+    RRuleSetIterator {
       value_type: self.dtstart.derive_value_type(),
-      iter: self.to_rrule_set()?.into_iter(),
-    })
+      iter: built.into_iter(),
+    }
   }
 
   pub fn from_str(str: &str) -> Result<Self, String> {

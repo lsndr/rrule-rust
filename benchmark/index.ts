@@ -108,7 +108,6 @@ function suite(tzid: string, count: number) {
   ];
 }
 
-// One suite at a time, so that they do not compete for the CPU
 async function main() {
   for (const count of [30, 365]) {
     await b.suite(`UTC TZ, ${count} dates`, ...suite('UTC', count));

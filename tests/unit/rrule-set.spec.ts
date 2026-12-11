@@ -265,16 +265,16 @@ describe(RRuleSet, () => {
       second.next();
       first.next();
 
-      const expected = [
+      expect([first.next().value, first.next().value]).toEqualPlain([
+        DateTime.date(1997, 9, 4),
+        DateTime.date(1997, 9, 5),
+      ]);
+      expect([...set]).toEqualPlain([
         DateTime.date(1997, 9, 2),
         DateTime.date(1997, 9, 3),
         DateTime.date(1997, 9, 4),
         DateTime.date(1997, 9, 5),
-      ];
-      expect([first.next().value, first.next().value]).toEqualPlain(
-        expected.slice(2),
-      );
-      expect([...set]).toEqualPlain(expected);
+      ]);
     });
 
     it('should return cached data', () => {

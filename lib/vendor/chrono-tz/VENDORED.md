@@ -7,8 +7,15 @@ version through `[patch.crates-io]`, so the `rrule` crate uses it too.
 - Upstream crate: chrono-tz 0.10.4 (repository archived, tzdata frozen at 2025b)
 - IANA tzdata: 2026f
 
-The only local changes are `tz/` (IANA source files), the `src/prebuilt/`
-tables generated from it, and this file.
+Local changes:
+
+- `tz/` (IANA source files) and the `src/prebuilt/` tables generated from it.
+- `LocalWindow` and `Tz::local_window` in `src/timezone_impl.rs` (exported from
+  `src/lib.rs`), with `tests/local_window.rs`. The vendored `rrule` crate uses
+  them to avoid searching the transitions for every occurrence.
+- This file.
+
+`npm run tzdata:update` only touches `tz/` and `src/prebuilt/`.
 
 ## Why
 

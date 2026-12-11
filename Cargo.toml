@@ -22,8 +22,10 @@ napi-build = "2.3.2"
 
 [profile.release]
 lto = true
+codegen-units = 1
 strip = "symbols"
 
-# See lib/vendor/chrono-tz/VENDORED.md
+# See the VENDORED.md file in each directory
 [patch.crates-io]
 chrono-tz = { path = "lib/vendor/chrono-tz" }
+rrule = { path = "lib/vendor/rrule" }

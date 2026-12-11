@@ -217,6 +217,21 @@ describe(RRuleSet, () => {
       ]);
       expect(dates1).toBe(dates2);
     });
+
+    it.each([
+      [-1, 0],
+      [100_000_000, 3],
+      [2_147_483_647, 3],
+    ])('should accept a limit of %i', (limit, length) => {
+      const set = new RRuleSet(
+        new DtStart({
+          value: DateTime.date(1997, 9, 2),
+          tzid: 'US/Eastern',
+        }),
+      ).addRRule(new RRule(Frequency.Daily).setCount(3));
+
+      expect(set.all(limit)).toHaveLength(length);
+    });
   });
 
   describe('between', () => {

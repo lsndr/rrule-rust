@@ -43,10 +43,10 @@ const asString = set.toString(); // DTSTART;TZID=US/Eastern:19970902T090000\nFRE
 **Test Environment:**
 
 - **Host:** MacBook Pro, 14-inch, 2023
-- **OS:** macOS 14.4.1 (23E224)
+- **OS:** macOS 27.2.1 (26B131)
 - **Processor:** Apple M3 Pro
 - **Memory:** 36 GB LPDDR5
-- **Node.js:** v24.11.1
+- **Node.js:** v24.16.0
 
 **Test Case:** Generating 30 daily occurrences using `rruleSet.all()`
 
@@ -54,15 +54,15 @@ const asString = set.toString(); // DTSTART;TZID=US/Eastern:19970902T090000\nFRE
 
 | Implementation   | Without Cache  | With Cache        |
 | ---------------- | -------------- | ----------------- |
-| **rrule-rust**   | ~240,000 ops/s | ~14,000,000 ops/s |
-| **rrule (node)** | ~20,000 ops/s  | ~1,300,000 ops/s  |
+| **rrule-rust**   | ~325,000 ops/s | ~12,000,000 ops/s |
+| **rrule (node)** | ~20,000 ops/s  | ~1,200,000 ops/s  |
 
 #### Other Timezone (Pacific/Kiritimati)
 
 | Implementation   | Without Cache  | With Cache        |
 | ---------------- | -------------- | ----------------- |
-| **rrule-rust**   | ~235,000 ops/s | ~14,000,000 ops/s |
-| **rrule (node)** | ~420 ops/s     | ~1,300,000 ops/s  |
+| **rrule-rust**   | ~320,000 ops/s | ~12,000,000 ops/s |
+| **rrule (node)** | ~420 ops/s     | ~1,200,000 ops/s  |
 
 **Run benchmarks yourself:**
 

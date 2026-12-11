@@ -646,19 +646,23 @@ export class RRuleSet<
       values: [] as DT[],
       done: false,
     });
-    let cacheIndex = 0;
+    // Occurrences returned by this iterator.
+    let index = 0;
 
-    // Occurrences are fetched from Rust in batches
+    // Occurrences are fetched from Rust in batches. `position` is the index of
+    // the next one to be taken from `batch`.
     let rust: RRuleSetIterator | undefined;
     let batch = new Int32Array(0);
     let batchLength = 0;
     let batchOffset = 0;
     let batchSize = 1;
+    let position = 0;
     let exhausted = false;
 
     const fetch = (): boolean => {
       if (!rust) {
-        rust = this.toRust().iterator(cache.values.length);
+        rust = this.toRust().iterator(index);
+        position = index;
       } else if (exhausted) {
         return false;
       }
@@ -689,41 +693,52 @@ export class RRuleSet<
 
     return {
       next: () => {
-        const cachedValue = cache.values[cacheIndex++];
+        const cachedValue = cache.values[index];
 
         if (cachedValue) {
+          index++;
+
           return {
             done: false,
             value: cachedValue,
           };
         }
 
-        if (cache.done || (batchOffset >= batchLength && !fetch())) {
-          cache.done = true;
+        while (!cache.done) {
+          if (batchOffset >= batchLength && !fetch()) {
+            cache.done = true;
+            break;
+          }
+
+          const start = batchOffset;
+          batchOffset += 7;
+
+          // Another iterator may have filled the cache past this one's batch.
+          if (position++ < index) {
+            continue;
+          }
+
+          const value = DateTime.fromNumbers<DT>(
+            batch[start]!,
+            batch[start + 1]!,
+            batch[start + 2]!,
+            batch[start + 3]!,
+            batch[start + 4]!,
+            batch[start + 5]!,
+            batch[start + 6]!,
+          );
+          cache.values.push(value);
+          index++;
 
           return {
-            done: true as const,
-            value: undefined,
+            done: false,
+            value,
           };
         }
 
-        const start = batchOffset;
-        batchOffset += 7;
-
-        const value = DateTime.fromNumbers<DT>(
-          batch[start]!,
-          batch[start + 1]!,
-          batch[start + 2]!,
-          batch[start + 3]!,
-          batch[start + 4]!,
-          batch[start + 5]!,
-          batch[start + 6]!,
-        );
-        cache.values.push(value);
-
         return {
-          done: false,
-          value,
+          done: true as const,
+          value: undefined,
         };
       },
     };

@@ -189,10 +189,8 @@ impl RRuleSet {
     env: &'env Env,
     limit: Option<i32>,
   ) -> napi::Result<Int32ArraySlice<'env>> {
-    let mut arr = match limit {
-      Some(l) => Vec::<i32>::with_capacity((l as usize) * DateTime::INTS),
-      None => Vec::<i32>::with_capacity(100 * DateTime::INTS),
-    };
+    let capacity = limit.map_or(100, |l| l.clamp(0, 1000) as usize);
+    let mut arr = Vec::<i32>::with_capacity(capacity * DateTime::INTS);
 
     for (index, datetime) in self.iterate()?.enumerate() {
       if let Some(limit) = limit {

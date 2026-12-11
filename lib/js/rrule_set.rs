@@ -9,7 +9,7 @@ use crate::rrule::dtstart::DtStart;
 use crate::rrule::rrule_set::ToRRuleSet;
 use crate::rrule::value_type::ValueType;
 use crate::rrule::{exdate, rdate, rrule, rrule_set};
-use napi::bindgen_prelude::{Int32ArraySlice, Reference, SharedReference};
+use napi::bindgen_prelude::Int32ArraySlice;
 use napi::Env;
 use napi_derive::napi;
 use replace_with::replace_with_or_abort_and_return;
@@ -284,17 +284,8 @@ impl RRuleSet {
   }
 
   #[napi]
-  pub fn iterator(
-    &self,
-    this: Reference<RRuleSet>,
-    env: Env,
-    skip: Option<i32>,
-  ) -> napi::Result<RRuleSetIterator> {
-    let iterator = this.share_with(env, |set: &mut RRuleSet| {
-      set
-        .iterate()
-        .map(|iter| iter.skip(skip.unwrap_or(0) as usize))
-    })?;
+  pub fn iterator(&self, skip: Option<i32>) -> napi::Result<RRuleSetIterator> {
+    let iterator = self.iterate()?.skip(skip.unwrap_or(0) as usize);
 
     Ok(RRuleSetIterator { iterator })
   }
@@ -302,7 +293,7 @@ impl RRuleSet {
 
 #[napi]
 pub struct RRuleSetIterator {
-  iterator: SharedReference<RRuleSet, Skip<rrule_set::RRuleSetIterator>>,
+  iterator: Skip<rrule_set::RRuleSetIterator>,
 }
 
 #[napi]

@@ -54,15 +54,15 @@ const asString = set.toString(); // DTSTART;TZID=US/Eastern:19970902T090000\nFRE
 
 | Implementation   | Without Cache  | With Cache        |
 | ---------------- | -------------- | ----------------- |
-| **rrule-rust**   | ~325,000 ops/s | ~12,000,000 ops/s |
-| **rrule (node)** | ~20,000 ops/s  | ~1,200,000 ops/s  |
+| **rrule-rust**   | ~325,000 ops/s | ~14,000,000 ops/s |
+| **rrule (node)** | ~20,000 ops/s  | ~1,300,000 ops/s  |
 
 #### Other Timezone (Pacific/Kiritimati)
 
 | Implementation   | Without Cache  | With Cache        |
 | ---------------- | -------------- | ----------------- |
-| **rrule-rust**   | ~320,000 ops/s | ~12,000,000 ops/s |
-| **rrule (node)** | ~420 ops/s     | ~1,200,000 ops/s  |
+| **rrule-rust**   | ~320,000 ops/s | ~14,000,000 ops/s |
+| **rrule (node)** | ~420 ops/s     | ~1,300,000 ops/s  |
 
 **Run benchmarks yourself:**
 

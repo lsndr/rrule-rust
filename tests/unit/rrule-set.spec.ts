@@ -265,6 +265,33 @@ describe(RRuleSet, () => {
   });
 
   describe('iter', () => {
+    it('should not repeat dates when iterators are interleaved', () => {
+      const set = new RRuleSet(
+        new DtStart({
+          value: DateTime.date(1997, 9, 2),
+          tzid: 'US/Eastern',
+        }),
+      ).addRRule(new RRule(Frequency.Daily).setCount(4));
+
+      const first = set[Symbol.iterator]();
+      const second = set[Symbol.iterator]();
+      first.next();
+      second.next();
+      second.next();
+      first.next();
+
+      expect([first.next().value, first.next().value]).toEqualPlain([
+        DateTime.date(1997, 9, 4),
+        DateTime.date(1997, 9, 5),
+      ]);
+      expect([...set]).toEqualPlain([
+        DateTime.date(1997, 9, 2),
+        DateTime.date(1997, 9, 3),
+        DateTime.date(1997, 9, 4),
+        DateTime.date(1997, 9, 5),
+      ]);
+    });
+
     it('should return cached data', () => {
       const set = new RRuleSet(
         new DtStart({

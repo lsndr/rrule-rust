@@ -7,11 +7,10 @@ use crate::rrule::datetime::DateTime;
 use crate::rrule::dtstart::DtStart;
 use crate::rrule::value_type::ValueType;
 use crate::rrule::{exdate, rdate, rrule, rrule_set};
-#[cfg(not(target_family = "wasm"))]
-use napi::bindgen_prelude::{Int32Array, Int32ArraySlice, Reference, SharedReference};
 #[cfg(target_family = "wasm")]
-use napi::bindgen_prelude::{Int32Array, Reference, SharedReference};
-use napi::Env;
+use napi::bindgen_prelude::Int32Array;
+#[cfg(not(target_family = "wasm"))]
+use napi::bindgen_prelude::{Int32Array, Int32ArraySlice};
 use napi_derive::napi;
 use replace_with::replace_with_or_abort_and_return;
 
@@ -286,19 +285,12 @@ impl RRuleSet {
   }
 
   #[napi]
-  pub fn iterator(
-    &self,
-    this: Reference<RRuleSet>,
-    env: Env,
-    skip: Option<i32>,
-  ) -> napi::Result<RRuleSetIterator> {
-    let iterator = this.share_with(env, |set: &mut RRuleSet| {
-      set
-        .rrule_set
-        .iterator()
-        .map(|iter| iter.skip(skip.unwrap_or(0) as usize))
-        .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))
-    })?;
+  pub fn iterator(&self, skip: Option<i32>) -> napi::Result<RRuleSetIterator> {
+    let iterator = self
+      .rrule_set
+      .iterator()
+      .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
+      .skip(skip.unwrap_or(0) as usize);
 
     Ok(RRuleSetIterator { iterator })
   }
@@ -306,7 +298,7 @@ impl RRuleSet {
 
 #[napi]
 pub struct RRuleSetIterator {
-  iterator: SharedReference<RRuleSet, Skip<rrule_set::RRuleSetIterator>>,
+  iterator: Skip<rrule_set::RRuleSetIterator>,
 }
 
 #[napi]

@@ -31,3 +31,8 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+  - package-ecosystem: 'rust-toolchain'
+    target-branch: 'next'
+    directory: '/'
+    schedule:
+      interval: 'weekly'

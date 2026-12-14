@@ -21,13 +21,13 @@ impl Default for &Weekday {
 impl From<rrule::Weekday> for Weekday {
   fn from(weekday: rrule::Weekday) -> Self {
     match weekday {
-      rrule::Weekday::Mon => Weekday::Monday,
-      rrule::Weekday::Tue => Weekday::Tuesday,
-      rrule::Weekday::Wed => Weekday::Wednesday,
-      rrule::Weekday::Thu => Weekday::Thursday,
-      rrule::Weekday::Fri => Weekday::Friday,
-      rrule::Weekday::Sat => Weekday::Saturday,
-      rrule::Weekday::Sun => Weekday::Sunday,
+      rrule::Weekday::Monday => Weekday::Monday,
+      rrule::Weekday::Tuesday => Weekday::Tuesday,
+      rrule::Weekday::Wednesday => Weekday::Wednesday,
+      rrule::Weekday::Thursday => Weekday::Thursday,
+      rrule::Weekday::Friday => Weekday::Friday,
+      rrule::Weekday::Saturday => Weekday::Saturday,
+      rrule::Weekday::Sunday => Weekday::Sunday,
     }
   }
 }
@@ -35,13 +35,13 @@ impl From<rrule::Weekday> for Weekday {
 impl From<&Weekday> for rrule::Weekday {
   fn from(val: &Weekday) -> Self {
     match val {
-      Weekday::Monday => rrule::Weekday::Mon,
-      Weekday::Tuesday => rrule::Weekday::Tue,
-      Weekday::Wednesday => rrule::Weekday::Wed,
-      Weekday::Thursday => rrule::Weekday::Thu,
-      Weekday::Friday => rrule::Weekday::Fri,
-      Weekday::Saturday => rrule::Weekday::Sat,
-      Weekday::Sunday => rrule::Weekday::Sun,
+      Weekday::Monday => rrule::Weekday::Monday,
+      Weekday::Tuesday => rrule::Weekday::Tuesday,
+      Weekday::Wednesday => rrule::Weekday::Wednesday,
+      Weekday::Thursday => rrule::Weekday::Thursday,
+      Weekday::Friday => rrule::Weekday::Friday,
+      Weekday::Saturday => rrule::Weekday::Saturday,
+      Weekday::Sunday => rrule::Weekday::Sunday,
     }
   }
 }

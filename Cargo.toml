@@ -8,10 +8,12 @@ crate-type = ["cdylib"]
 path = "lib/lib.rs"
 
 [dependencies]
-chrono = "0.4.45"
-chrono-tz = "0.10.4"
 indexmap = "2.14.0"
 itertools = "0.15.0"
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always", "perf-inline"] }
+# The IANA timezone data that jiff bundles. Not used directly, it is listed so
+# that dependabot keeps it current.
+jiff-tzdb = "1.0.0"
 napi = "3.9.0"
 napi-derive = "3.5.6"
 replace_with = "0.1.8"
@@ -25,7 +27,6 @@ lto = true
 codegen-units = 1
 strip = "symbols"
 
-# See the VENDORED.md file in each directory
+# See lib/vendor/rrule/VENDORED.md
 [patch.crates-io]
-chrono-tz = { path = "lib/vendor/chrono-tz" }
 rrule = { path = "lib/vendor/rrule" }

@@ -77,13 +77,14 @@ impl FromStr for Grammar {
 
 #[cfg(test)]
 mod test {
-    use chrono::{TimeZone, Weekday};
 
     use super::*;
-    use crate::{core::Tz, parser::content_line::ContentLine, Frequency, NWeekday, RRule};
+    use crate::{core::Tz, parser::content_line::ContentLine, Frequency, NWeekday, RRule, Weekday};
 
     const UTC: Tz = Tz::UTC;
-    const BERLIN: Tz = Tz::Europe__Berlin;
+    fn berlin() -> Tz {
+        Tz::get("Europe/Berlin").unwrap()
+    }
 
     #[test]
     fn parses_valid_input_to_grammar() {
@@ -107,7 +108,7 @@ mod test {
             freq: Frequency::Weekly,
             interval: 5,
             until: Some(UTC.with_ymd_and_hms(2013, 1, 30,23, 0, 0).unwrap()),
-            by_weekday: vec![NWeekday::Every(Weekday::Mon), NWeekday::Every(Weekday::Fri)],
+            by_weekday: vec![NWeekday::Every(Weekday::Monday), NWeekday::Every(Weekday::Friday)],
             ..Default::default()
         })
     ]
@@ -121,8 +122,8 @@ mod test {
             ..Default::default()
         }),
         ContentLine::ExDate(vec![
-            BERLIN.with_ymd_and_hms(2012, 2, 2,13, 0, 0).unwrap(),
-            BERLIN.with_ymd_and_hms(2012, 2, 3,13, 0, 0).unwrap(),
+            berlin().with_ymd_and_hms(2012, 2, 2,13, 0, 0).unwrap(),
+            berlin().with_ymd_and_hms(2012, 2, 3,13, 0, 0).unwrap(),
         ])
     ]
 }),
@@ -135,8 +136,8 @@ mod test {
             ..Default::default()
         }),
         ContentLine::ExDate(vec![
-            BERLIN.with_ymd_and_hms(2012, 2, 2,13, 0, 0).unwrap(),
-            BERLIN.with_ymd_and_hms(2012, 2, 3,13, 0, 0).unwrap(),
+            berlin().with_ymd_and_hms(2012, 2, 2,13, 0, 0).unwrap(),
+            berlin().with_ymd_and_hms(2012, 2, 3,13, 0, 0).unwrap(),
         ]),
         ContentLine::ExRule(RRule {
             freq: Frequency::Weekly,

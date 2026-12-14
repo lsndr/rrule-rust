@@ -15,11 +15,11 @@ pub struct RDate {
 impl RDate {
   #[napi(constructor)]
   pub fn new(dates: Int32ArraySlice<'_>, tzid: Option<String>) -> napi::Result<Self> {
-    let tzid: Option<chrono_tz::Tz> = match tzid {
+    let tzid: Option<::rrule::Tz> = match tzid {
       Some(tzid) => Some(
         tzid
-          .parse()
-          .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?,
+          .parse::<::rrule::Tz>()
+          .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))?,
       ),
       None => None,
     };

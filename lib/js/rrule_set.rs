@@ -59,11 +59,11 @@ impl RRuleSet {
     #[napi(ts_arg_type = "(readonly ExDate[]) | undefined | null")] exdates: Option<Vec<&ExDate>>,
     #[napi(ts_arg_type = "(readonly RDate[]) | undefined | null")] rdates: Option<Vec<&RDate>>,
   ) -> napi::Result<Self> {
-    let tzid: Option<chrono_tz::Tz> = match tzid {
+    let tzid: Option<::rrule::Tz> = match tzid {
       Some(tzid) => Some(
         tzid
-          .parse()
-          .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?,
+          .parse::<::rrule::Tz>()
+          .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e.to_string()))?,
       ),
       None => None,
     };
@@ -239,17 +239,17 @@ impl RRuleSet {
     let after_timestamp = DateTime::from(&*after_datetime)
       .to_datetime(&timezone)
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
-      .timestamp_millis();
+      .timestamp();
     let before_timestamp = DateTime::from(&*before_datetime)
       .to_datetime(&timezone)
       .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
-      .timestamp_millis();
+      .timestamp();
 
     for date in self.iterate()? {
       let date_timestamp = date
         .to_datetime(&timezone)
         .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
-        .timestamp_millis();
+        .timestamp();
       let is_after = self.is_after(date_timestamp, after_timestamp, inclusive);
       let is_before = self.is_before(date_timestamp, before_timestamp, inclusive);
 

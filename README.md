@@ -5,7 +5,7 @@
 [![npm downloads](https://img.shields.io/npm/dt/rrule-rust.svg)](https://www.npmjs.com/package/rrule-rust)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lsndr/rrule-rust/blob/master/LICENSE.md)
 
-`rrule-rust` is a library for handling recurrence rules, powered by Rust's high-performance [rrule](https://crates.io/crates/rrule) crate.
+`rrule-rust` is a library for handling recurrence rules, powered by a [vendored version](lib/vendor/rrule/VENDORED.md) of Rust's [rrule](https://crates.io/crates/rrule) crate, with dates and timezones from [jiff](https://crates.io/crates/jiff).
 
 > 🚀 It provides significant performance improvements over pure JavaScript implementation, especially when working with non-UTC timezones.
 
@@ -54,15 +54,15 @@ const asString = set.toString(); // DTSTART;TZID=US/Eastern:19970902T090000\nFRE
 
 | Implementation   | Without Cache  | With Cache        |
 | ---------------- | -------------- | ----------------- |
-| **rrule-rust**   | ~325,000 ops/s | ~14,000,000 ops/s |
+| **rrule-rust**   | ~570,000 ops/s | ~13,000,000 ops/s |
 | **rrule (node)** | ~20,000 ops/s  | ~1,300,000 ops/s  |
 
 #### Other Timezone (Pacific/Kiritimati)
 
 | Implementation   | Without Cache  | With Cache        |
 | ---------------- | -------------- | ----------------- |
-| **rrule-rust**   | ~320,000 ops/s | ~14,000,000 ops/s |
-| **rrule (node)** | ~420 ops/s     | ~1,300,000 ops/s  |
+| **rrule-rust**   | ~360,000 ops/s | ~13,000,000 ops/s |
+| **rrule (node)** | ~430 ops/s     | ~1,300,000 ops/s  |
 
 **Run benchmarks yourself:**
 

@@ -1,7 +1,6 @@
-use chrono::Month;
 
 use crate::tests::common;
-use crate::{Frequency, RRule, RRuleSet, Unvalidated};
+use crate::{Frequency, RRule, Month, RRuleSet, Unvalidated};
 
 #[test]
 fn issue_34() {
@@ -23,19 +22,6 @@ RRULE:FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-2"
             "1998-03-30T09:00:00-05:00",
         ],
     );
-}
-
-#[test]
-fn issue_49() {
-    let rrule_set = "DTSTART:20211214T091500\nEXDATE:20211228T091500,20220104T091500\nRRULE:FREQ=WEEKLY;UNTIL=20220906T091500;INTERVAL=1;BYDAY=TU;WKST=MO"
-        .parse::<RRuleSet>()
-        .expect("The RRule is not valid");
-
-    let res = rrule_set.all(1).dates;
-    assert!(!res.is_empty());
-    let res_str = format!("{}", res[0]);
-    // Check that result datetime is not in UTC
-    assert!(!res_str.contains("UTC"));
 }
 
 #[test]

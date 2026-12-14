@@ -1,21 +1,21 @@
 use std::ops;
 
-use crate::core::{duration_from_midnight, RRuleOffset, Tz};
-use chrono::{NaiveDate, NaiveTime, Offset, Utc};
-use chrono_tz::LocalWindow;
+use crate::core::calendar::{civil_from_days, DAY_SECS};
+use crate::core::datetime::seconds_of_day;
+use crate::core::timezone::LocalWindow;
+use crate::{DateTime, Tz};
+use jiff::civil::{Date, Time};
 
-const DAY_SECS: i64 = 24 * 60 * 60;
+/// Converts number of days since unix epoch to a date, if `jiff` can represent it.
+pub(crate) fn date_from_ordinal(ordinal: i64) -> Option<Date> {
+    let (year, month, day) = civil_from_days(ordinal);
 
-/// Converts number of days since unix epoch to a (naive) date.
-pub(crate) fn date_from_ordinal(ordinal: i64) -> NaiveDate {
-    chrono::DateTime::<Utc>::from_timestamp(ordinal * DAY_SECS, 0)
-        .unwrap()
-        .date_naive()
-}
-
-/// Returns number of days since unix epoch (rounded down)
-pub(crate) fn days_since_unix_epoch(date: &chrono::DateTime<Utc>) -> i64 {
-    date.timestamp() / DAY_SECS
+    Date::new(
+        year.try_into().ok()?,
+        month.try_into().ok()?,
+        day.try_into().ok()?,
+    )
+    .ok()
 }
 
 /// Returns true if given year is a leap year
@@ -75,72 +75,67 @@ where
 
 /// [`add_time_to_date`] that remembers the offset window of the previous call,
 /// so that nearby times do not search the timezone transitions again.
+///
+/// `ordinal` is the number of days between the unix epoch and `date`.
+#[inline]
 pub(crate) fn add_time_to_date_cached(
     tz: Tz,
-    date: NaiveDate,
-    time: NaiveTime,
+    ordinal: i64,
+    date: Date,
+    time: Time,
     window: &mut Option<LocalWindow>,
-) -> Option<chrono::DateTime<Tz>> {
-    if let Tz::Tz(zone) = tz {
-        let local = date.and_time(time);
-        let mut offset = window.as_ref().and_then(|w| w.offset_for(&local));
+) -> Option<DateTime> {
+    let local = date.to_datetime(time);
+    let seconds = ordinal * DAY_SECS + i64::from(seconds_of_day(time));
+    let mut offset = window.as_ref().and_then(|w| w.offset_for(seconds));
 
-        if offset.is_none() {
-            if let Some(found) = zone.local_window(&local) {
-                offset = found.offset_for(&local);
-                *window = Some(found);
-            }
-        }
-
-        if let Some(offset) = offset {
-            if let Some(utc) = local.checked_sub_offset(offset.fix()) {
-                return Some(chrono::DateTime::from_naive_utc_and_offset(
-                    utc,
-                    RRuleOffset::Tz(offset),
-                ));
-            }
+    if offset.is_none() {
+        if let Some(found) = tz.local_window(local, seconds) {
+            offset = found.offset_for(seconds);
+            *window = Some(found);
         }
     }
 
-    // Gaps, folds and the local timezone.
-    add_time_to_date(tz, date, time)
+    match offset {
+        Some(offset) => Some(DateTime::new(local, seconds, offset, tz)),
+        // Gaps and folds.
+        None => add_time_to_date(tz, date, time),
+    }
 }
 
-pub(crate) fn add_time_to_date(
-    tz: Tz,
-    date: NaiveDate,
-    time: NaiveTime,
-) -> Option<chrono::DateTime<Tz>> {
-    if let Some(dt) = date.and_time(time).and_local_timezone(tz).single() {
+pub(crate) fn add_time_to_date(tz: Tz, date: Date, time: Time) -> Option<DateTime> {
+    if let Some(dt) = tz.from_local(date.to_datetime(time)).single() {
         return Some(dt);
     }
     // If the day is a daylight saving time, the above code might not work, and we
     // can try to get a valid datetime by adding the `time` as a duration instead.
-    let dt = date.and_hms_opt(0, 0, 0)?.and_local_timezone(tz).single()?;
-    let day_duration = duration_from_midnight(time);
-    dt.checked_add_signed(day_duration)
+    let midnight = tz.from_local(date.to_datetime(Time::midnight())).single()?;
+    tz.at_timestamp(midnight.timestamp() + i64::from(seconds_of_day(time)))
 }
 
 #[cfg(test)]
 mod test {
 
-    use chrono::{Duration, TimeZone};
 
     use super::*;
+
+    fn date(year: i16, month: i8, day: i8) -> Date {
+        Date::new(year, month, day).unwrap()
+    }
 
     #[test]
     fn naive_date_from_ordinal() {
         let tests = [
-            (-1, NaiveDate::from_ymd_opt(1969, 12, 31).unwrap()),
-            (0, NaiveDate::from_ymd_opt(1970, 1, 1).unwrap()),
-            (1, NaiveDate::from_ymd_opt(1970, 1, 2).unwrap()),
-            (10, NaiveDate::from_ymd_opt(1970, 1, 11).unwrap()),
-            (365, NaiveDate::from_ymd_opt(1971, 1, 1).unwrap()),
-            (19877, NaiveDate::from_ymd_opt(2024, 6, 3).unwrap()),
+            (-1, date(1969, 12, 31)),
+            (0, date(1970, 1, 1)),
+            (1, date(1970, 1, 2)),
+            (10, date(1970, 1, 11)),
+            (365, date(1971, 1, 1)),
+            (19877, date(2024, 6, 3)),
         ];
 
         for (days, expected) in tests {
-            assert_eq!(date_from_ordinal(days), expected, "seconds: {}", days);
+            assert_eq!(date_from_ordinal(days), Some(expected), "seconds: {}", days);
         }
     }
 
@@ -191,35 +186,27 @@ mod test {
 
     #[test]
     fn adds_time_to_date() {
+        let vancouver = Tz::get("America/Vancouver").unwrap();
+        let new_york = Tz::get("America/New_York").unwrap();
         let tests = [
             (
                 Tz::UTC,
-                NaiveDate::from_ymd_opt(2017, 1, 1).unwrap(),
-                NaiveTime::from_hms_opt(1, 15, 30).unwrap(),
+                date(2017, 1, 1),
+                Time::new(1, 15, 30, 0).unwrap(),
                 Some(Tz::UTC.with_ymd_and_hms(2017, 1, 1, 1, 15, 30).unwrap()),
             ),
             (
-                Tz::America__Vancouver,
-                NaiveDate::from_ymd_opt(2021, 3, 14).unwrap(),
-                NaiveTime::from_hms_opt(2, 22, 10).unwrap(),
-                Some(
-                    Tz::America__Vancouver
-                        .with_ymd_and_hms(2021, 3, 14, 0, 0, 0)
-                        .unwrap()
-                        + Duration::hours(2)
-                        + Duration::minutes(22)
-                        + Duration::seconds(10),
-                ),
+                // Skipped by the DST transition, counted from midnight instead.
+                vancouver,
+                date(2021, 3, 14),
+                Time::new(2, 22, 10, 0).unwrap(),
+                Some(vancouver.with_ymd_and_hms(2021, 3, 14, 3, 22, 10).unwrap()),
             ),
             (
-                Tz::America__New_York,
-                NaiveDate::from_ymd_opt(1997, 10, 26).unwrap(),
-                NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
-                Some(
-                    Tz::America__New_York
-                        .with_ymd_and_hms(1997, 10, 26, 9, 0, 0)
-                        .unwrap(),
-                ),
+                new_york,
+                date(1997, 10, 26),
+                Time::new(9, 0, 0, 0).unwrap(),
+                Some(new_york.with_ymd_and_hms(1997, 10, 26, 9, 0, 0).unwrap()),
             ),
         ];
 

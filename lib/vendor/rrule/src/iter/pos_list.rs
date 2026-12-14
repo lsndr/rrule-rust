@@ -1,16 +1,16 @@
 use super::utils::{add_time_to_date_cached, date_from_ordinal, pymod};
-use crate::core::Tz;
-use chrono::NaiveTime;
-use chrono_tz::LocalWindow;
+use crate::core::timezone::LocalWindow;
+use crate::{DateTime, Tz};
+use jiff::civil::Time;
 
 pub(crate) fn build_pos_list(
     by_set_pos: &[i32],
     dayset: &[usize],
-    timeset: &[NaiveTime],
+    timeset: &[Time],
     year_ordinal: i64,
     tz: Tz,
     window: &mut Option<LocalWindow>,
-) -> Vec<chrono::DateTime<Tz>> {
+) -> Vec<DateTime> {
     let mut pos_list = vec![];
 
     if timeset.is_empty() {
@@ -47,11 +47,14 @@ pub(crate) fn build_pos_list(
             .expect("dayset is controlled by us and all elements are within range of i64");
 
         // Get ordinal which is UTC
-        let date = date_from_ordinal(year_ordinal + day);
+        let ordinal = year_ordinal + day;
+        let Some(date) = date_from_ordinal(ordinal) else {
+            continue;
+        };
         // Create new Date + Time combination
         // Use Time from `timeset`.
         let time = timeset[time_pos];
-        let res = match add_time_to_date_cached(tz, date, time, window) {
+        let res = match add_time_to_date_cached(tz, ordinal, date, time, window) {
             Some(date) => date,
             None => continue,
         };

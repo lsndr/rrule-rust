@@ -11,7 +11,7 @@
 
 [package]
 edition = "2021"
-rust-version = "1.74.0"
+rust-version = "1.85"
 name = "rrule"
 version = "0.14.0"
 authors = [
@@ -43,8 +43,6 @@ default = []
 exrule = []
 serde = [
     "serde_with",
-    "chrono/serde",
-    "chrono-tz/serde",
 ]
 
 [lib]
@@ -56,32 +54,20 @@ name = "rrule"
 path = "src/bin/rrule.rs"
 required-features = ["cli-tool"]
 
-[[example]]
-name = "manual_iter"
-path = "examples/manual_iter.rs"
-
-[[example]]
-name = "manual_rrule"
-path = "examples/manual_rrule.rs"
-
-[[example]]
-name = "manual_rrule_set"
-path = "examples/manual_rrule_set.rs"
-
-[[example]]
-name = "timezone_support"
-path = "examples/timezone_support.rs"
-
-[dependencies.chrono]
-version = "0.4.39"
-
-[dependencies.chrono-tz]
-version = "0.10.4"
 
 [dependencies.clap]
 version = "4.5.26"
 features = ["derive"]
 optional = true
+
+[dependencies.jiff]
+version = "1.1.1"
+features = [
+    "std",
+    "tzdb-bundle-always",
+    "perf-inline",
+]
+default-features = false
 
 [dependencies.log]
 version = "0.4.25"
@@ -111,6 +97,3 @@ package = "serde"
 version = "1.0.135"
 
 [workspace]
-
-[patch.crates-io]
-chrono-tz = { path = "../chrono-tz" }

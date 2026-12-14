@@ -1,9 +1,9 @@
 use super::{
     masks::MASKS,
-    utils::{days_since_unix_epoch, get_year_len, pymod},
+    utils::{get_year_len, pymod},
 };
+use crate::core::calendar::{days_from_civil, weekday_from_days};
 use crate::RRule;
-use chrono::{Datelike, TimeZone, Utc};
 
 #[derive(Debug)]
 pub(crate) struct BaseMasks {
@@ -55,14 +55,12 @@ pub(crate) struct YearInfo {
 
 impl YearInfo {
     pub fn new(year: i32, rrule: &RRule) -> Self {
-        // It should never fail, since there is always a 1st of January, is there?
-        let first_year_day = Utc.with_ymd_and_hms(year, 1, 1, 0, 0, 0).unwrap();
 
         let year_len = get_year_len(year);
         let next_year_len = get_year_len(year + 1);
-        let year_ordinal = days_since_unix_epoch(&first_year_day);
-        let year_start_weekday = u16::try_from(first_year_day.weekday().num_days_from_monday())
-            .expect("num_days_from_monday is between 0 and 6 which is covered by u16");
+        let year_ordinal = days_from_civil(year, 1, 1);
+        let year_start_weekday = u16::try_from(weekday_from_days(year_ordinal))
+            .expect("a weekday is between 0 and 6 which is covered by u16");
 
         let base_masks = base_year_masks(year_start_weekday, year_len);
 
@@ -85,7 +83,7 @@ impl YearInfo {
 
         let mut week_no_mask = vec![0; usize::from(year_len) + 7];
 
-        let rrule_week_start = u16::try_from(rrule.week_start.num_days_from_monday())
+        let rrule_week_start = u16::try_from(rrule.week_start.to_monday_zero_offset())
             .expect("num_days_from_monday is between 0 and 6 which is covered by u16");
         let mut no1_week_start = pymod(7 - year_start_weekday + rrule_week_start, 7);
         let first_week_start = no1_week_start;
@@ -131,7 +129,7 @@ impl YearInfo {
             for j in i..i + 7 {
                 let j = usize::from(j);
                 week_no_mask[j] = 1;
-                if result.weekday_mask[j + 1] == rrule.week_start.num_days_from_monday() {
+                if result.weekday_mask[j + 1] == u32::from(rrule.week_start.to_monday_zero_offset().unsigned_abs()) {
                     break;
                 }
             }
@@ -149,7 +147,7 @@ impl YearInfo {
                 for j in i..i + 7 {
                     let j = usize::from(j);
                     week_no_mask[j] = 1;
-                    if result.weekday_mask[j + 1] == rrule.week_start.num_days_from_monday() {
+                    if result.weekday_mask[j + 1] == u32::from(rrule.week_start.to_monday_zero_offset().unsigned_abs()) {
                         break;
                     }
                 }
@@ -166,16 +164,11 @@ impl YearInfo {
             let l_num_weeks = if rrule.by_week_no.contains(&-1) {
                 -1
             } else {
-                let l_year_weekday = u16::try_from(
-                    Utc.with_ymd_and_hms(year - 1, 1, 1, 0, 0, 0)
-                        // It should never fail, since there is always a 1st of January, is there?
-                        .unwrap()
-                        .weekday()
-                        .num_days_from_monday(),
-                )
-                .expect("num_days_from_monday is between 0 and 6 which is covered by u16");
+                let l_year_weekday =
+                    u16::try_from(weekday_from_days(days_from_civil(year - 1, 1, 1)))
+                        .expect("a weekday is between 0 and 6 which is covered by u16");
 
-                let rrule_week_start = u16::try_from(rrule.week_start.num_days_from_monday())
+                let rrule_week_start = u16::try_from(rrule.week_start.to_monday_zero_offset())
                     .expect("num_days_from_monday is between 0 and 6 which is covered by u16");
                 let ln_no1_week_start = pymod(7 - l_year_weekday + rrule_week_start, 7);
 

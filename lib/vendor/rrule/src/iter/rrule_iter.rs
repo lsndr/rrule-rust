@@ -2,9 +2,9 @@ use super::counter_date::DateTimeIter;
 use super::utils::add_time_to_date_cached;
 use super::{build_pos_list, utils::date_from_ordinal, IterInfo, MAX_ITER_LOOP};
 use crate::core::{get_hour, get_minute, get_second};
-use crate::{Frequency, RRule, Tz};
-use chrono::NaiveTime;
-use chrono_tz::LocalWindow;
+use crate::core::timezone::LocalWindow;
+use crate::{DateTime, Frequency, RRule};
+use jiff::civil::Time;
 use std::collections::VecDeque;
 
 #[derive(Debug, Clone)]
@@ -12,10 +12,10 @@ pub(crate) struct RRuleIter {
     /// Date the iterator is currently at.
     pub(crate) counter_date: DateTimeIter,
     pub(crate) ii: IterInfo,
-    pub(crate) timeset: Vec<NaiveTime>,
-    pub(crate) dt_start: chrono::DateTime<Tz>,
+    pub(crate) timeset: Vec<Time>,
+    pub(crate) dt_start: DateTime,
     /// Buffer of datetimes is not yet yielded
-    pub(crate) buffer: VecDeque<chrono::DateTime<Tz>>,
+    pub(crate) buffer: VecDeque<DateTime>,
     /// Days of the current period. Kept here to reuse the allocation.
     dayset: Vec<usize>,
     /// Offset window of the last generated time.
@@ -33,7 +33,7 @@ pub(crate) struct RRuleIter {
 }
 
 impl RRuleIter {
-    pub(crate) fn new(rrule: &RRule, dt_start: &chrono::DateTime<Tz>, limited: bool) -> Self {
+    pub(crate) fn new(rrule: &RRule, dt_start: &DateTime, limited: bool) -> Self {
         let ii = IterInfo::new(rrule, dt_start);
 
         let hour = get_hour(dt_start);
@@ -60,11 +60,11 @@ impl RRuleIter {
     /// Attempts to add a date to the result. Returns `true` if we should
     /// terminate the iteration.
     fn try_add_datetime(
-        dt: chrono::DateTime<Tz>,
+        dt: DateTime,
         rrule: &RRule,
         count: &mut Option<u32>,
-        buffer: &mut VecDeque<chrono::DateTime<Tz>>,
-        dt_start: &chrono::DateTime<Tz>,
+        buffer: &mut VecDeque<DateTime>,
+        dt_start: &DateTime,
     ) -> bool {
         if matches!(rrule.until, Some(until) if dt > until) {
             // We can break because `pos_list` is sorted and
@@ -142,9 +142,14 @@ impl RRuleIter {
                     let year_ordinal = self.ii.year_ordinal();
                     // Ordinal conversion uses UTC: if we apply local-TZ here, then
                     // just below we'll end up double-applying.
-                    let date = date_from_ordinal(year_ordinal + current_day);
+                    let ordinal = year_ordinal + current_day;
+                    let Some(date) = date_from_ordinal(ordinal) else {
+                        continue;
+                    };
                     for time in &self.timeset {
-                        let Some(dt) = add_time_to_date_cached(tz, date, *time, &mut self.window) else {
+                        let Some(dt) =
+                            add_time_to_date_cached(tz, ordinal, date, *time, &mut self.window)
+                        else {
                             continue;
                         };
                         if Self::try_add_datetime(
@@ -208,7 +213,7 @@ impl RRuleIter {
 }
 
 impl Iterator for RRuleIter {
-    type Item = chrono::DateTime<Tz>;
+    type Item = DateTime;
 
     fn next(&mut self) -> Option<Self::Item> {
         if !self.buffer.is_empty() {

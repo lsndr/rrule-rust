@@ -38,26 +38,26 @@ impl FromStr for Month {
   }
 }
 
-impl From<&Month> for chrono::Month {
+impl From<&Month> for rrule::Month {
   fn from(val: &Month) -> Self {
     match val {
-      Month::January => chrono::Month::January,
-      Month::February => chrono::Month::February,
-      Month::March => chrono::Month::March,
-      Month::April => chrono::Month::April,
-      Month::May => chrono::Month::May,
-      Month::June => chrono::Month::June,
-      Month::July => chrono::Month::July,
-      Month::August => chrono::Month::August,
-      Month::September => chrono::Month::September,
-      Month::October => chrono::Month::October,
-      Month::November => chrono::Month::November,
-      Month::December => chrono::Month::December,
+      Month::January => rrule::Month::January,
+      Month::February => rrule::Month::February,
+      Month::March => rrule::Month::March,
+      Month::April => rrule::Month::April,
+      Month::May => rrule::Month::May,
+      Month::June => rrule::Month::June,
+      Month::July => rrule::Month::July,
+      Month::August => rrule::Month::August,
+      Month::September => rrule::Month::September,
+      Month::October => rrule::Month::October,
+      Month::November => rrule::Month::November,
+      Month::December => rrule::Month::December,
     }
   }
 }
 
-impl From<Month> for chrono::Month {
+impl From<Month> for rrule::Month {
   fn from(val: Month) -> Self {
     (&val).into()
   }

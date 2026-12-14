@@ -324,8 +324,10 @@ impl ToRRule for RRule {
     }
 
     if let Some(until) = &self.until {
-      let until = until.to_datetime(dtstart.tzid().unwrap_or(&chrono_tz::Tz::UTC))?;
-      let until = until.with_timezone(&rrule::Tz::Tz(chrono_tz::Tz::UTC));
+      let until = until.to_datetime(dtstart.tzid().unwrap_or(&rrule::Tz::UTC))?;
+      let until = until
+        .with_timezone(&rrule::Tz::UTC)
+        .ok_or("Invalid UNTIL: out of range")?;
 
       rrule = rrule.until(until);
     }
@@ -340,7 +342,7 @@ impl ToRRule for RRule {
         .by_month()
         .iter()
         .map(|month| month.into())
-        .collect::<Vec<chrono::Month>>(),
+        .collect::<Vec<rrule::Month>>(),
     );
     rrule = rrule.by_week_no(self.by_weekno.clone());
     rrule = rrule.by_year_day(self.by_yearday.clone());
@@ -348,7 +350,6 @@ impl ToRRule for RRule {
     rrule = rrule.by_weekday(self.by_weekday.iter().map(|day| day.into()).collect());
 
     let dtstart = dtstart.to_datetime()?;
-    let dtstart = dtstart.with_timezone(&rrule::Tz::Tz(dtstart.timezone()));
 
     rrule.validate(dtstart).map_err(|err| format!("{}", err))
   }

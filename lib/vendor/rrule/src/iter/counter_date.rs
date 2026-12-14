@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 
-use chrono::{Datelike, TimeZone, Timelike, Utc, Weekday};
+use jiff::civil::Weekday;
 
-use crate::{Frequency, RRule, RRuleError, Tz};
+use crate::core::calendar::{days_from_civil, weekday_from_days};
+use crate::{DateTime, Frequency, RRule, RRuleError};
 
 use super::{
     checks,
@@ -90,19 +91,14 @@ impl DateTimeIter {
         };
         let year_day = u32::from(month_range_mask[self.month as usize - 1]) + self.day - 1;
         let year_day_mod = year_day % 7;
-        let year_start_weekday = Utc
-            .with_ymd_and_hms(self.year, 1, 1, 0, 0, 0)
-            // It should never fail, since there is always a 1st of January, is there?
-            .unwrap()
-            .weekday()
-            .num_days_from_monday();
+        let year_start_weekday = weekday_from_days(days_from_civil(self.year, 1, 1));
 
         (year_day_mod + year_start_weekday) % 7
     }
 
     fn increment_weekly(&mut self, interval: u16, week_start: Weekday) -> Result<(), RRuleError> {
         let weekday = self.get_weekday();
-        let option_week_start = week_start.num_days_from_monday();
+        let option_week_start = u32::from(week_start.to_monday_zero_offset().unsigned_abs());
         let interval = u32::from(interval);
         // Calculate the amount of day to move forward.
         let day_delta = if option_week_start > weekday {
@@ -173,7 +169,8 @@ impl DateTimeIter {
             )?;
         }
 
-        let mut prev_hours = HashSet::new();
+        // One bit per hour of the day.
+        let mut prev_hours: u32 = 0;
         loop {
             self.hour = checked_add_u32(
                 self.hour,
@@ -184,12 +181,12 @@ impl DateTimeIter {
             if by_hour.is_empty() || by_hour.iter().any(|bh| *bh == new_hours) {
                 break;
             }
-            if prev_hours.contains(&new_hours) {
+            if prev_hours & (1 << new_hours) != 0 {
                 return Err(RRuleError::new_iter_err(
                     "Infinite loop detected. It can be resolved by changing `BYHOUR` or `INTERVAL`",
                 ));
             }
-            prev_hours.insert(new_hours);
+            prev_hours |= 1 << new_hours;
         }
 
         let new_days = u16::try_from(self.hour / 24).map_err(|_| {
@@ -221,7 +218,8 @@ impl DateTimeIter {
             )?;
         }
 
-        let mut prev_values = HashSet::new();
+        // One bit per minute of the day.
+        let mut prev_values = [0_u64; (MINUTES_IN_A_DAY as usize).div_ceil(64)];
         loop {
             self.minute += u32::from(interval);
             let hours_div = u16::try_from(self.minute / 60).map_err(|_| {
@@ -241,12 +239,14 @@ impl DateTimeIter {
                 break;
             }
 
-            if prev_values.contains(&(hours, minutes)) {
+            let minute_of_day = usize::from(hours) * 60 + usize::from(minutes);
+            let (word, bit) = (minute_of_day / 64, 1 << (minute_of_day % 64));
+            if prev_values[word] & bit != 0 {
                 return Err(RRuleError::new_iter_err(
                     "Infinite loop detected. It can be resolved by changing `BYMINUTE`, `BYHOUR` or `INTERVAL`",
                 ));
             }
-            prev_values.insert((hours, minutes));
+            prev_values[word] |= bit;
         }
 
         Ok(())
@@ -305,8 +305,8 @@ impl DateTimeIter {
     }
 }
 
-impl From<&chrono::DateTime<Tz>> for DateTimeIter {
-    fn from(dt: &chrono::DateTime<Tz>) -> Self {
+impl From<&DateTime> for DateTimeIter {
+    fn from(dt: &DateTime) -> Self {
         Self {
             year: dt.year(),
             month: dt.month(),
@@ -323,7 +323,6 @@ mod tests {
     use crate::core::Tz;
 
     use super::*;
-    use chrono::TimeZone;
 
     const UTC: Tz = Tz::UTC;
 

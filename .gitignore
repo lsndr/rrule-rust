@@ -184,7 +184,6 @@ $RECYCLE.BIN/
 #Added by cargo
 
 /target
-/lib/vendor/chrono-tz/target
 /lib/vendor/rrule/target
 
 .pnp.*

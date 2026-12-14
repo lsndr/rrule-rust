@@ -16,7 +16,7 @@ const UTC: Tz = Tz::UTC;
 
 #[derive(Debug, PartialEq)]
 pub(crate) struct StartDateContentLine {
-    pub datetime: chrono::DateTime<Tz>,
+    pub datetime: crate::DateTime,
     pub timezone: Option<Tz>,
     pub value: &'static str,
 }
@@ -68,7 +68,6 @@ impl TryFrom<&ContentLineCaptures<'_>> for StartDateContentLine {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
 
     use crate::parser::content_line::PropertyName;
 

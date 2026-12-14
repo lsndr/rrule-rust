@@ -1,12 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use chrono::Datelike;
-use chrono::NaiveDate;
-use chrono::Offset;
-use chrono::TimeZone;
-use chrono::Timelike;
-use chrono_tz::GapInfo;
+use jiff::civil;
 
 use crate::rrule::time::Time;
 use crate::rrule::value_type::ValueType;
@@ -71,16 +66,13 @@ impl DateTime {
     out.extend_from_slice(&ints);
   }
 
-  pub fn to_datetime(
-    &self,
-    timezone: &chrono_tz::Tz,
-  ) -> Result<chrono::DateTime<chrono_tz::Tz>, String> {
+  pub fn to_datetime(&self, timezone: &rrule::Tz) -> Result<rrule::DateTime, String> {
     let timezone = match &self.time {
       Some(time) => match time.offset {
-        Some(0) => &chrono_tz::Tz::UTC,
-        _ => timezone,
+        Some(0) => rrule::Tz::UTC,
+        _ => *timezone,
       },
-      None => timezone,
+      None => *timezone,
     };
 
     let (hour, minute, second) = match &self.time {
@@ -88,35 +80,24 @@ impl DateTime {
       None => (0, 0, 0),
     };
 
-    if let Some(local_datetime) = NaiveDate::from_ymd_opt(self.year as i32, self.month, self.day)
-      .and_then(|d| d.and_hms_opt(hour, minute, second))
-    {
-      let datetime_in_tz = timezone.from_local_datetime(&local_datetime);
+    let local_datetime = || {
+      civil::DateTime::new(
+        self.year.try_into().ok()?,
+        self.month.try_into().ok()?,
+        self.day.try_into().ok()?,
+        hour.try_into().ok()?,
+        minute.try_into().ok()?,
+        second.try_into().ok()?,
+        0,
+      )
+      .ok()
+    };
 
-      if let Some(single_datetime) = datetime_in_tz.single() {
-        return Ok(single_datetime);
-      }
-
-      if let Some(folded_datetime) = datetime_in_tz.earliest() {
-        return Ok(folded_datetime);
-      }
-
-      if let Some(gap_info) = GapInfo::new(&local_datetime, timezone) {
-        if let (Some((_, before_gap_tz)), Some(after_gap_datetime)) = (gap_info.begin, gap_info.end)
-        {
-          if let Some(gapped_adjusted_datetime) = timezone
-            .from_local_datetime(
-              &(local_datetime - before_gap_tz.fix() + after_gap_datetime.offset().fix()),
-            )
-            .single()
-          {
-            return Ok(gapped_adjusted_datetime);
-          }
-        }
-      }
-    }
-
-    Err(format!("Invalid datetime: {}", self))
+    // A time that happens twice means the earlier instant, a skipped one is
+    // shifted forward by the length of the gap.
+    local_datetime()
+      .and_then(|local_datetime| timezone.from_local_compatible(local_datetime))
+      .ok_or_else(|| format!("Invalid datetime: {}", self))
   }
 
   pub fn derive_value_type(&self) -> ValueType {
@@ -225,53 +206,20 @@ impl From<&[i32]> for DateTime {
   }
 }
 
-// TODO: chrono datetime is alwats converted into DateTime with Time
+// TODO: a datetime is always converted into DateTime with Time
 // Probabbly there should be a method to convert into DateTime without Time
 // And this trait must me removed
-impl From<&chrono::DateTime<chrono_tz::Tz>> for DateTime {
-  fn from(datetime: &chrono::DateTime<chrono_tz::Tz>) -> Self {
-    let offset = datetime.offset().fix().local_minus_utc();
-    let year = datetime.year() as u32;
-    let month = datetime.month();
-    let day = datetime.day();
-    let hour = datetime.hour();
-    let minute = datetime.minute();
-    let second = datetime.second();
-
+impl From<&rrule::DateTime> for DateTime {
+  fn from(datetime: &rrule::DateTime) -> Self {
     DateTime {
-      year,
-      month,
-      day,
+      year: datetime.year() as u32,
+      month: datetime.month(),
+      day: datetime.day(),
       time: Some(Time {
-        hour,
-        minute,
-        second,
-        offset: Some(offset),
-      }),
-    }
-  }
-}
-
-impl From<&chrono::DateTime<rrule::Tz>> for DateTime {
-  fn from(datetime: &chrono::DateTime<rrule::Tz>) -> Self {
-    let offset = datetime.offset().fix().local_minus_utc();
-    let year = datetime.year() as u32;
-    let month = datetime.month();
-    let day = datetime.day();
-    let hour = datetime.hour();
-    let minute = datetime.minute();
-    let second = datetime.second();
-
-    DateTime {
-      year,
-      month,
-      day,
-
-      time: Some(Time {
-        hour,
-        minute,
-        second,
-        offset: Some(offset),
+        hour: datetime.hour(),
+        minute: datetime.minute(),
+        second: datetime.second(),
+        offset: Some(datetime.offset()),
       }),
     }
   }

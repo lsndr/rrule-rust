@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use crate::{Frequency, NWeekday, RRule, Tz, Unvalidated};
+use crate::{DateTime, Frequency, NWeekday, RRule, Tz, Unvalidated};
 
 use super::ValidationError;
 
@@ -9,11 +9,11 @@ use super::ValidationError;
 pub(crate) static MONTH_RANGE: RangeInclusive<u8> = 1..=12;
 
 /// Range of values that a year can be.
-/// Range: `-10_000..=10_000`
-pub(crate) static YEAR_RANGE: RangeInclusive<i32> = -10_000..=10_000;
+/// Range: `-9999..=9999`
+pub(crate) static YEAR_RANGE: RangeInclusive<i32> = -9999..=9999;
 
 type Validator =
-    &'static dyn Fn(&RRule<Unvalidated>, &chrono::DateTime<Tz>) -> Result<(), ValidationError>;
+    &'static dyn Fn(&RRule<Unvalidated>, &DateTime) -> Result<(), ValidationError>;
 
 const VALIDATION_PIPELINE: [Validator; 11] = [
     &validate_until,
@@ -37,7 +37,7 @@ const VALIDATION_PIPELINE: [Validator; 11] = [
 /// Validation will always be enforced and can not be disabled using feature flags.
 pub(crate) fn validate_rrule_forced(
     rrule: &RRule<Unvalidated>,
-    dt_start: &chrono::DateTime<Tz>,
+    dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     VALIDATION_PIPELINE
         .into_iter()
@@ -49,33 +49,16 @@ pub(crate) fn validate_rrule_forced(
 // - Value should be later than `dt_start`.
 fn validate_until(
     rrule: &RRule<Unvalidated>,
-    dt_start: &chrono::DateTime<Tz>,
+    dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     match rrule.until {
         Some(until) => {
-            match dt_start.timezone() {
-                Tz::Local(_) => {
-                    let allowed_timezones = vec![Tz::LOCAL, Tz::UTC];
-                    if !allowed_timezones.contains(&until.timezone()) {
-                        return Err(ValidationError::DtStartUntilMismatchTimezone {
-                            dt_start_tz: dt_start.timezone().name().into(),
-                            until_tz: until.timezone().name().into(),
-                            expected: allowed_timezones
-                                .into_iter()
-                                .map(|tz| tz.name().into())
-                                .collect(),
-                        });
-                    }
-                }
-                Tz::Tz(_) => {
-                    if until.timezone() != Tz::UTC {
-                        return Err(ValidationError::DtStartUntilMismatchTimezone {
-                            dt_start_tz: dt_start.timezone().name().into(),
-                            until_tz: until.timezone().name().into(),
-                            expected: vec!["UTC".into()],
-                        });
-                    }
-                }
+            if until.timezone() != Tz::UTC {
+                return Err(ValidationError::DtStartUntilMismatchTimezone {
+                    dt_start_tz: dt_start.timezone().name().into(),
+                    until_tz: until.timezone().name().into(),
+                    expected: vec!["UTC".into()],
+                });
             }
 
             if until < *dt_start {
@@ -94,7 +77,7 @@ fn validate_until(
 // - Can be a value from -366 to -1 and 1 to 366 depending on `freq`
 fn validate_by_set_pos(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_not_equal_for_vec(&0, &rrule.by_set_pos, "BYSETPOS")?;
     let range = match rrule.freq {
@@ -134,7 +117,7 @@ fn validate_by_set_pos(
 // - Can be a value from 1 to 12.
 fn validate_by_month(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_range_for_vec(&MONTH_RANGE, &rrule.by_month, "BYMONTH")
 }
@@ -143,7 +126,7 @@ fn validate_by_month(
 // - Can be a value from -31 to -1 and 1 to 31.
 fn validate_by_month_day(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_not_equal_for_vec(&0, &rrule.by_month_day, "BYMONTHDAY")?;
     validate_range_for_vec(&(-31..=31), &rrule.by_month_day, "BYMONTHDAY")?;
@@ -165,7 +148,7 @@ fn validate_by_month_day(
 // - Can be a value from -366 to -1 and 1 to 366.
 fn validate_by_year_day(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_not_equal_for_vec(&0, &rrule.by_year_day, "BYYEARDAY")?;
     validate_range_for_vec(&(-366..=366), &rrule.by_year_day, "BYYEARDAY")?;
@@ -189,7 +172,7 @@ fn validate_by_year_day(
 // - Can be a value from -53 to -1 and 1 to 53.
 fn validate_by_week_number(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_not_equal_for_vec(&0, &rrule.by_week_no, "BYWEEKNO")?;
     validate_range_for_vec(&(-53..=53), &rrule.by_week_no, "BYWEEKNO")?;
@@ -212,7 +195,7 @@ fn validate_by_week_number(
 //   The Range depends on frequency and can only happen weekly, so `/7` from normal count.
 fn validate_by_weekday(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     let range = match rrule.freq {
         Frequency::Yearly | Frequency::Daily => (-366 / 7)..=(366 / 7 + 1), // TODO is the daily range correct?
@@ -242,7 +225,7 @@ fn validate_by_weekday(
 // - Can be a value from 0 to 23.
 fn validate_by_hour(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_range_for_vec(&(0..=23), &rrule.by_hour, "BYHOUR")
 }
@@ -251,7 +234,7 @@ fn validate_by_hour(
 // - Can be a value from 0 to 59.
 fn validate_by_minute(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_range_for_vec(&(0..=59), &rrule.by_minute, "BYMINUTE")
 }
@@ -260,14 +243,14 @@ fn validate_by_minute(
 // - Can be a value from 0 to 59.
 fn validate_by_second(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     validate_range_for_vec(&(0..=59), &rrule.by_second, "BYSECOND")
 }
 
 fn validate_by_easter(
     rrule: &RRule<Unvalidated>,
-    _dt_start: &chrono::DateTime<Tz>,
+    _dt_start: &DateTime,
 ) -> Result<(), ValidationError> {
     #[cfg(feature = "by-easter")]
     {
@@ -361,7 +344,6 @@ fn validate_not_equal_for_vec<T: PartialEq<T> + ToString>(
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
 
     use crate::core::Tz;
 
@@ -593,14 +575,15 @@ mod tests {
 
     #[test]
     fn allows_until_with_compatible_timezone() {
-        fn t(start_tz: Tz, until_tz: Tz) -> (chrono::DateTime<Tz>, chrono::DateTime<Tz>) {
+        fn t(start_tz: Tz, until_tz: Tz) -> (crate::DateTime, crate::DateTime) {
             (
                 start_tz.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap(),
                 until_tz.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap(),
             )
         }
 
-        let tests = [t(Tz::LOCAL, Tz::LOCAL), t(Tz::LOCAL, UTC), t(UTC, UTC)];
+        let berlin = Tz::get("Europe/Berlin").unwrap();
+        let tests = [t(UTC, UTC), t(berlin, UTC)];
 
         for (start_date, until) in tests {
             let rrule = RRule {
@@ -614,18 +597,15 @@ mod tests {
 
     #[test]
     fn rejects_until_with_incompatible_timezone() {
-        fn t(start_tz: Tz, until_tz: Tz) -> (chrono::DateTime<Tz>, chrono::DateTime<Tz>) {
+        fn t(start_tz: Tz, until_tz: Tz) -> (crate::DateTime, crate::DateTime) {
             (
                 start_tz.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap(),
                 until_tz.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap(),
             )
         }
 
-        let tests = [
-            t(Tz::UTC, Tz::LOCAL),
-            t(Tz::Europe__Berlin, Tz::LOCAL),
-            t(Tz::LOCAL, Tz::Europe__Berlin),
-        ];
+        let berlin = Tz::get("Europe/Berlin").unwrap();
+        let tests = [t(Tz::UTC, berlin), t(berlin, berlin)];
 
         for (start_date, until) in tests {
             let rrule = RRule {

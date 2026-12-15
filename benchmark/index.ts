@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import * as b from 'benny';
 import * as Node from 'rrule';
 import * as Rust from '../src';
@@ -61,7 +62,7 @@ function buildNode(tzid: string, count: number) {
   };
 }
 
-function suite(tzid: string, count: number) {
+function cases(tzid: string, count: number): [string, () => void][] {
   const rust = buildRust(tzid, count);
   const node = buildNode(tzid, count);
   const after = Rust.DateTime.local(2023, 3, 1, 0, 0, 0);
@@ -70,52 +71,111 @@ function suite(tzid: string, count: number) {
   const raw = rust.setNoCache.toRust();
 
   return [
-    b.add('rruleSet.all() (rust)', () => {
-      rust.setNoCache.all();
-    }),
-    b.add('...rruleSet (rust)', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- Required for benchmark
-      [...rust.setNoCache];
-    }),
-    b.add('rruleSet.between() (rust)', () => {
-      rust.setNoCache.between(after, before);
-    }),
-    b.add('rruleSet.all() (rust, native only)', () => {
-      raw.all();
-    }),
-    b.add('rruleSet.all() (rust, cache)', () => {
-      rust.setCached.all();
-    }),
-    b.add('...rruleSet (rust, cache)', () => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- Required for benchmark
-      [...rust.setCached];
-    }),
-    b.add('rrule.all() (node)', () => {
-      // reset cache
-      node.rruleNoCache.all();
-    }),
-    b.add('rruleSet.all() (node)', () => {
-      node.setNoCache.all();
-    }),
-    b.add('rrule.all() (node, cache)', () => {
-      node.rruleCached.all();
-    }),
-    b.add('rruleSet.all() (node, cache)', () => {
-      node.setCached.all();
-    }),
-    b.cycle(),
-    b.complete(),
+    [
+      'rruleSet.all() (rust)',
+      () => {
+        rust.setNoCache.all();
+      },
+    ],
+    [
+      '...rruleSet (rust)',
+      () => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- Required for benchmark
+        [...rust.setNoCache];
+      },
+    ],
+    [
+      'rruleSet.between() (rust)',
+      () => {
+        rust.setNoCache.between(after, before);
+      },
+    ],
+    [
+      'rruleSet.all() (rust, native only)',
+      () => {
+        raw.all();
+      },
+    ],
+    [
+      'rruleSet.all() (rust, cache)',
+      () => {
+        rust.setCached.all();
+      },
+    ],
+    [
+      '...rruleSet (rust, cache)',
+      () => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- Required for benchmark
+        [...rust.setCached];
+      },
+    ],
+    [
+      'rrule.all() (node)',
+      () => {
+        // reset cache
+        node.rruleNoCache.all();
+      },
+    ],
+    [
+      'rruleSet.all() (node)',
+      () => {
+        node.setNoCache.all();
+      },
+    ],
+    [
+      'rrule.all() (node, cache)',
+      () => {
+        node.rruleCached.all();
+      },
+    ],
+    [
+      'rruleSet.all() (node, cache)',
+      () => {
+        node.setCached.all();
+      },
+    ],
   ];
 }
 
-async function main() {
+async function runCase(tzid: string, count: number, index: number) {
+  const [name, run] = cases(tzid, count)[index]!;
+  const zone = tzid === 'UTC' ? 'UTC' : 'Other';
+
+  await b.suite(`${zone} TZ, ${count} dates`, b.add(name, run), b.cycle());
+}
+
+function runAll() {
   for (const count of [30, 365]) {
-    await b.suite(`UTC TZ, ${count} dates`, ...suite('UTC', count));
-    await b.suite(
-      `Other TZ, ${count} dates`,
-      ...suite('Pacific/Kiritimati', count),
-    );
+    for (const tzid of ['UTC', 'Pacific/Kiritimati']) {
+      cases(tzid, count).forEach((_, index) => {
+        execFileSync(
+          process.execPath,
+          [
+            '--require',
+            'ts-node/register',
+            __filename,
+            tzid,
+            String(count),
+            String(index),
+          ],
+          { stdio: 'inherit' },
+        );
+      });
+    }
   }
 }
 
-main().catch(console.error);
+async function main() {
+  const [tzid, count, index] = process.argv.slice(2);
+
+  if (tzid === undefined) {
+    runAll();
+  } else {
+    await runCase(tzid, Number(count), Number(index));
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});

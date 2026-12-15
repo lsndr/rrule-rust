@@ -137,7 +137,6 @@ function cases(tzid: string, count: number): [string, () => void][] {
   ];
 }
 
-/** Runs one case, so that no other case can affect its JIT state or heap. */
 async function runCase(tzid: string, count: number, index: number) {
   const [name, run] = cases(tzid, count)[index]!;
   const zone = tzid === 'UTC' ? 'UTC' : 'Other';
@@ -145,7 +144,6 @@ async function runCase(tzid: string, count: number, index: number) {
   await b.suite(`${zone} TZ, ${count} dates`, b.add(name, run), b.cycle());
 }
 
-/** Starts this script once per case. */
 function runAll() {
   for (const count of [30, 365]) {
     for (const tzid of ['UTC', 'Pacific/Kiritimati']) {

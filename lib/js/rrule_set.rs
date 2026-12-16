@@ -308,7 +308,9 @@ impl RRuleSetIterator {
     let data: &mut [i32] = unsafe { store.as_mut() };
     let mut count = 0;
 
-    for ints in data.chunks_exact_mut(DateTime::INTS) {
+    let (chunks, _) = data.as_chunks_mut::<{ DateTime::INTS }>();
+
+    for ints in chunks {
       let Some(datetime) = self.iterator.next() else {
         break;
       };

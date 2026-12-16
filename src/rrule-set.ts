@@ -11,8 +11,15 @@ import { ExDate, type ExDateLike } from './exdate';
 import { RDate, type RDateLike } from './rdate';
 import { OperationCache } from './cache';
 
+/** Occurrences the iterator asks Rust for at first. */
+const BATCH_SIZE = 8;
 /** Most occurrences the iterator asks Rust for at once. */
-const MAX_BATCH_SIZE = 32;
+const MAX_BATCH_SIZE = 128;
+/**
+ * Rust fills this with occurrences, 7 integers each. All iterators share it,
+ * because a batch is turned into dates right after it has been fetched.
+ */
+const BUFFER = new Int32Array(MAX_BATCH_SIZE * 7);
 
 /**
  * Interface for controlling caching behavior of RRuleSet operations.
@@ -646,93 +653,73 @@ export class RRuleSet<
       values: [] as DT[],
       done: false,
     });
-    // Occurrences returned by this iterator.
+
     let index = 0;
 
-    // Occurrences are fetched from Rust in batches. `position` is the index of
-    // the next one to be taken from `batch`.
     let rust: RRuleSetIterator | undefined;
-    let batch = new Int32Array(0);
-    let batchLength = 0;
-    let batchOffset = 0;
-    let batchSize = 1;
+    let batchSize = BATCH_SIZE;
     let position = 0;
     let exhausted = false;
 
-    const fetch = (): boolean => {
+    const fetch = (): void => {
       if (!rust) {
         rust = this.toRust().iterator(index);
         position = index;
       } else if (exhausted) {
-        return false;
+        return;
       }
 
-      // Start with one, so that taking only the first occurrence does not pay
-      // for more, and grow for those who keep iterating.
-      if (batch.length < batchSize * 7) {
-        batch = new Int32Array(batchSize * 7);
-      }
-
-      // The generated types list both platforms, so TS would only see the first.
-      const result = rust.next(batch) as number | Int32Array;
+      const result = rust.next(BUFFER.subarray(0, batchSize * 7)) as
+        number | Int32Array;
+      let ints: Int32Array;
+      let count: number;
 
       if (typeof result === 'number') {
-        batchLength = result * 7;
+        ints = BUFFER;
+        count = result;
       } else {
-        // wasm returns a new array instead of filling `batch`
-        batch.set(result);
-        batchLength = result.length;
+        // wasm returns a new array instead of filling the one it was given
+        ints = result;
+        count = result.length / 7;
       }
 
-      batchOffset = 0;
-      exhausted = batchLength < batchSize * 7;
-      batchSize = Math.min(batchSize * 2, MAX_BATCH_SIZE);
+      exhausted = count < batchSize;
+      batchSize = Math.min(batchSize * 4, MAX_BATCH_SIZE);
 
-      return batchLength > 0;
+      for (let start = 0; count > 0; count--, start += 7) {
+        // Another iterator may have filled the cache past this one's batch.
+        if (position++ < cache.values.length) {
+          continue;
+        }
+
+        cache.values.push(
+          DateTime.fromNumbers<DT>(
+            ints[start]!,
+            ints[start + 1]!,
+            ints[start + 2]!,
+            ints[start + 3]!,
+            ints[start + 4]!,
+            ints[start + 5]!,
+            ints[start + 6]!,
+          ),
+        );
+      }
     };
 
     return {
       next: () => {
-        const cachedValue = cache.values[index];
-
-        if (cachedValue) {
-          index++;
-
-          return {
-            done: false,
-            value: cachedValue,
-          };
+        while (index >= cache.values.length && !cache.done) {
+          if (rust && exhausted) {
+            cache.done = true;
+          } else {
+            fetch();
+          }
         }
 
-        while (!cache.done) {
-          if (batchOffset >= batchLength && !fetch()) {
-            cache.done = true;
-            break;
-          }
-
-          const start = batchOffset;
-          batchOffset += 7;
-
-          // Another iterator may have filled the cache past this one's batch.
-          if (position++ < index) {
-            continue;
-          }
-
-          const value = DateTime.fromNumbers<DT>(
-            batch[start]!,
-            batch[start + 1]!,
-            batch[start + 2]!,
-            batch[start + 3]!,
-            batch[start + 4]!,
-            batch[start + 5]!,
-            batch[start + 6]!,
-          );
-          cache.values.push(value);
-          index++;
-
+        if (index < cache.values.length) {
           return {
             done: false,
-            value,
+            value: cache.values[index++]!,
           };
         }
 

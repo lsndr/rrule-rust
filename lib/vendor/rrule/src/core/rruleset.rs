@@ -1,8 +1,7 @@
 use crate::core::datetime::datetime_to_ical_format;
 use crate::core::utils::collect_with_error;
 use crate::parser::{ContentLine, Grammar};
-use crate::{ParseError, RRule, RRuleError, Tz};
-use chrono::DateTime;
+use crate::{DateTime, ParseError, RRule, RRuleError};
 #[cfg(feature = "serde")]
 use serde_with::{serde_as, DeserializeFromStr, SerializeDisplay};
 use std::fmt::Display;
@@ -16,17 +15,17 @@ pub struct RRuleSet {
     /// List of rrules.
     pub(crate) rrule: Vec<RRule>,
     /// List of rdates.
-    pub(crate) rdate: Vec<DateTime<Tz>>,
+    pub(crate) rdate: Vec<DateTime>,
     /// List of exules.
     pub(crate) exrule: Vec<RRule>,
     /// List of exdates.
-    pub(crate) exdate: Vec<DateTime<Tz>>,
+    pub(crate) exdate: Vec<DateTime>,
     /// The start datetime of the recurring event.
-    pub(crate) dt_start: DateTime<Tz>,
+    pub(crate) dt_start: DateTime,
     /// If set, all returned recurrences must be before this date.
-    pub(crate) before: Option<DateTime<Tz>>,
+    pub(crate) before: Option<DateTime>,
     /// If set, all returned recurrences must be after this date.
-    pub(crate) after: Option<DateTime<Tz>>,
+    pub(crate) after: Option<DateTime>,
     /// If validation limits are enabled
     pub(crate) limited: bool,
 }
@@ -35,7 +34,7 @@ pub struct RRuleSet {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RRuleResult {
     /// List of recurrences.
-    pub dates: Vec<DateTime<Tz>>,
+    pub dates: Vec<DateTime>,
     /// It is being true if the list of dates is limited.
     /// To indicate that it can potentially contain more dates.
     pub limited: bool,
@@ -44,7 +43,7 @@ pub struct RRuleResult {
 impl RRuleSet {
     /// Creates an empty [`RRuleSet`], starting from `ds_start`.
     #[must_use]
-    pub fn new(dt_start: DateTime<Tz>) -> Self {
+    pub fn new(dt_start: DateTime) -> Self {
         Self {
             dt_start,
             rrule: vec![],
@@ -70,7 +69,7 @@ impl RRuleSet {
     ///
     /// This value will not be used if you use the `Iterator` API directly.
     #[must_use]
-    pub fn before(mut self, dt: DateTime<Tz>) -> Self {
+    pub fn before(mut self, dt: DateTime) -> Self {
         self.before = Some(dt);
         self
     }
@@ -79,7 +78,7 @@ impl RRuleSet {
     ///
     /// This value will not be used if you use the `Iterator` API directly.
     #[must_use]
-    pub fn after(mut self, dt: DateTime<Tz>) -> Self {
+    pub fn after(mut self, dt: DateTime) -> Self {
         self.after = Some(dt);
         self
     }
@@ -101,14 +100,14 @@ impl RRuleSet {
 
     /// Adds a new rdate to the set.
     #[must_use]
-    pub fn rdate(mut self, rdate: DateTime<Tz>) -> Self {
+    pub fn rdate(mut self, rdate: DateTime) -> Self {
         self.rdate.push(rdate);
         self
     }
 
     /// Adds a new exdate to the set.
     #[must_use]
-    pub fn exdate(mut self, exdate: DateTime<Tz>) -> Self {
+    pub fn exdate(mut self, exdate: DateTime) -> Self {
         self.exdate.push(exdate);
         self
     }
@@ -130,14 +129,14 @@ impl RRuleSet {
 
     /// Sets the rdates of the set.
     #[must_use]
-    pub fn set_rdates(mut self, rdates: Vec<DateTime<Tz>>) -> Self {
+    pub fn set_rdates(mut self, rdates: Vec<DateTime>) -> Self {
         self.rdate = rdates;
         self
     }
 
     /// Set the exdates of the set.
     #[must_use]
-    pub fn set_exdates(mut self, exdates: Vec<DateTime<Tz>>) -> Self {
+    pub fn set_exdates(mut self, exdates: Vec<DateTime>) -> Self {
         self.exdate = exdates;
         self
     }
@@ -156,19 +155,19 @@ impl RRuleSet {
 
     /// Returns the rdates of the set.
     #[must_use]
-    pub fn get_rdate(&self) -> &Vec<DateTime<Tz>> {
+    pub fn get_rdate(&self) -> &Vec<DateTime> {
         &self.rdate
     }
 
     /// Returns the exdates of the set.
     #[must_use]
-    pub fn get_exdate(&self) -> &Vec<DateTime<Tz>> {
+    pub fn get_exdate(&self) -> &Vec<DateTime> {
         &self.exdate
     }
 
     /// Returns the start datetime of the recurring event.
     #[must_use]
-    pub fn get_dt_start(&self) -> &DateTime<Tz> {
+    pub fn get_dt_start(&self) -> &DateTime {
         &self.dt_start
     }
 
@@ -208,7 +207,7 @@ impl RRuleSet {
     /// This method does not enforce any validation limits and might lead to
     /// very long iteration times. Please read the `SECURITY.md` for more information.
     #[must_use]
-    pub fn all_unchecked(self) -> Vec<DateTime<Tz>> {
+    pub fn all_unchecked(self) -> Vec<DateTime> {
         collect_with_error(self.into_iter(), &self.after, &self.before, true, None).dates
     }
 
@@ -299,11 +298,7 @@ impl Display for RRuleSet {
         let mut rdates = self
             .rdate
             .iter()
-            .map(|dt| {
-                let maybe_zulu = if dt.timezone().is_local() { "" } else { "Z" };
-
-                format!("{}{}", dt.format("%Y%m%dT%H%M%S"), maybe_zulu)
-            })
+            .map(|dt| format!("{}Z", dt.to_ical_local()))
             .collect::<Vec<_>>()
             .join(",");
         if !rdates.is_empty() {
@@ -324,11 +319,7 @@ impl Display for RRuleSet {
         let mut exdates = self
             .exdate
             .iter()
-            .map(|dt| {
-                let maybe_zulu = if dt.timezone().is_local() { "" } else { "Z" };
-
-                format!("{}{}", dt.format("%Y%m%dT%H%M%S"), maybe_zulu)
-            })
+            .map(|dt| format!("{}Z", dt.to_ical_local()))
             .collect::<Vec<_>>()
             .join(",");
         if !exdates.is_empty() {
@@ -345,9 +336,8 @@ impl Display for RRuleSet {
 mod tests {
     use std::str::FromStr;
 
-    use chrono::{Month, TimeZone};
 
-    use crate::{Frequency, RRule, RRuleSet, Tz};
+    use crate::{Frequency, Month, RRule, RRuleSet, Tz};
 
     #[test]
     fn rruleset_string_roundtrip() {
@@ -397,12 +387,16 @@ mod tests {
     }
 
     #[test]
-    fn respect_local_timezone_in_exdates_rdates() {
-        let rruleset_str = "DTSTART:20120201T093000Z\nRRULE:FREQ=DAILY;COUNT=3;BYHOUR=9;BYMINUTE=30;BYSECOND=0\nRDATE;VALUE=DATE-TIME:19970101T000000,19970120T000000\nEXRULE:FREQ=YEARLY;COUNT=8;BYMONTH=6,7;BYMONTHDAY=1;BYHOUR=9;BYMINUTE=30;BYSECOND=0\nEXDATE;VALUE=DATE-TIME:19970121T000000";
-        let rruleset = RRuleSet::from_str(rruleset_str).unwrap();
+    fn rejects_floating_times() {
+        let floating = [
+            "DTSTART:20120201T093000\nRRULE:FREQ=DAILY;COUNT=3",
+            "DTSTART:20120201T093000Z\nRDATE;VALUE=DATE-TIME:19970101T000000",
+            "DTSTART:20120201T093000Z\nEXDATE;VALUE=DATE-TIME:19970121T000000",
+        ];
 
-        // Serialize to string again
-        assert_eq!(rruleset.to_string(), rruleset_str);
+        for rruleset_str in floating {
+            assert!(RRuleSet::from_str(rruleset_str).is_err(), "{rruleset_str}");
+        }
     }
 
     #[test]

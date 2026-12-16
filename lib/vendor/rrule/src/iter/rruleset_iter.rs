@@ -1,9 +1,7 @@
-use chrono::DateTime;
-
 use super::rrule_iter::WasLimited;
 use super::{rrule_iter::RRuleIter, MAX_ITER_LOOP};
 use crate::RRuleSet;
-use crate::{RRuleError, Tz};
+use crate::{DateTime, RRuleError};
 use std::collections::BTreeSet;
 use std::str::FromStr;
 use std::iter::Iterator;
@@ -12,23 +10,23 @@ use std::iter::Iterator;
 /// Iterator over all the dates in an [`RRuleSet`].
 pub struct RRuleSetIter {
     /// Next date of each rrule that has been generated but not yet returned.
-    queue: Vec<Option<DateTime<Tz>>>,
+    queue: Vec<Option<DateTime>>,
     limited: bool,
     rrule_iters: Vec<RRuleIter>,
     exrules: Vec<RRuleIter>,
     exdates: BTreeSet<i64>,
     /// Sorted additional dates in descending order
-    rdates: Vec<DateTime<Tz>>,
+    rdates: Vec<DateTime>,
     was_limited: bool,
 }
 
 impl RRuleSetIter {
     fn generate_date(
-        dates: &mut Vec<DateTime<Tz>>,
+        dates: &mut Vec<DateTime>,
         exrules: &mut [RRuleIter],
         exdates: &mut BTreeSet<i64>,
         limited: bool,
-    ) -> (Option<DateTime<Tz>>, bool) {
+    ) -> (Option<DateTime>, bool) {
         if dates.is_empty() {
             return (None, false);
         }
@@ -62,7 +60,7 @@ impl RRuleSetIter {
         exrules: &mut [RRuleIter],
         exdates: &mut BTreeSet<i64>,
         limited: bool,
-    ) -> (Option<DateTime<Tz>>, bool) {
+    ) -> (Option<DateTime>, bool) {
         let mut date = match rrule_iter.next() {
             Some(d) => d,
             None => return (None, false),
@@ -92,7 +90,7 @@ impl RRuleSetIter {
     }
 
     fn is_date_excluded(
-        date: &DateTime<Tz>,
+        date: &DateTime,
         exrules: &mut [RRuleIter],
         exdates: &mut BTreeSet<i64>,
     ) -> bool {
@@ -110,10 +108,10 @@ impl RRuleSetIter {
 }
 
 impl Iterator for RRuleSetIter {
-    type Item = DateTime<Tz>;
+    type Item = DateTime;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let mut next_date: Option<(usize, DateTime<Tz>)> = None;
+        let mut next_date: Option<(usize, DateTime)> = None;
 
         // If there already was an error, return the error again.
         if self.was_limited {
@@ -197,7 +195,7 @@ impl Iterator for RRuleSetIter {
 }
 
 impl IntoIterator for &RRuleSet {
-    type Item = DateTime<Tz>;
+    type Item = DateTime;
 
     type IntoIter = RRuleSetIter;
 

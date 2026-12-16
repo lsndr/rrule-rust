@@ -7,7 +7,6 @@ use crate::{
         datetime::{datestring_to_date, parse_timezone},
         ParseError,
     },
-    Tz,
 };
 
 use super::{content_line_parts::ContentLineCaptures, parameters::parse_parameters};
@@ -31,7 +30,7 @@ impl FromStr for DateParameter {
     }
 }
 
-impl TryFrom<ContentLineCaptures<'_>> for Vec<chrono::DateTime<Tz>> {
+impl TryFrom<ContentLineCaptures<'_>> for Vec<crate::DateTime> {
     type Error = ParseError;
 
     fn try_from(value: ContentLineCaptures) -> Result<Self, Self::Error> {
@@ -89,7 +88,6 @@ impl TryFrom<ContentLineCaptures<'_>> for Vec<chrono::DateTime<Tz>> {
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
 
     use crate::{core::Tz, parser::content_line::PropertyName};
 
@@ -107,14 +105,6 @@ mod tests {
                     value: "19970714T123000Z",
                 },
                 vec![UTC.with_ymd_and_hms(1997, 7, 14, 12, 30, 0).unwrap()],
-            ),
-            (
-                ContentLineCaptures {
-                    property_name: PropertyName::RDate,
-                    parameters: None,
-                    value: "19970714T123000",
-                },
-                vec![Tz::LOCAL.with_ymd_and_hms(1997, 7, 14, 12, 30, 0).unwrap()],
             ),
             (
                 ContentLineCaptures {

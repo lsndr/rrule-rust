@@ -10,14 +10,14 @@ use crate::{
 #[derive(Clone)]
 pub struct RDate {
   values: Vec<DateTime>,
-  tzid: Option<chrono_tz::Tz>,
+  tzid: Option<rrule::Tz>,
   value_type: Option<ValueType>,
 }
 
 impl RDate {
   pub fn new(
     datetimes: Vec<DateTime>,
-    tzid: Option<chrono_tz::Tz>,
+    tzid: Option<rrule::Tz>,
     value_type: Option<ValueType>,
   ) -> Result<Self, String> {
     let expected_value_type = match &value_type {
@@ -48,7 +48,7 @@ impl RDate {
     })
   }
 
-  pub fn tzid(&self) -> &Option<chrono_tz::Tz> {
+  pub fn tzid(&self) -> &Option<rrule::Tz> {
     &self.tzid
   }
 
@@ -60,10 +60,10 @@ impl RDate {
     &self.value_type
   }
 
-  pub fn derive_timezone(&self) -> chrono_tz::Tz {
+  pub fn derive_timezone(&self) -> rrule::Tz {
     match self.tzid {
       Some(tz) => tz,
-      None => chrono_tz::Tz::UTC,
+      None => rrule::Tz::UTC,
     }
   }
 
@@ -77,17 +77,14 @@ impl RDate {
     }
   }
 
-  pub fn to_datetimes(
-    &self,
-    dtstart: &DtStart,
-  ) -> Result<Vec<chrono::DateTime<chrono_tz::Tz>>, String> {
+  pub fn to_datetimes(&self, dtstart: &DtStart) -> Result<Vec<rrule::DateTime>, String> {
     self.to_datetimes_with_fallback_tzid(dtstart.derive_timezone())
   }
 
   pub fn to_datetimes_with_fallback_tzid(
     &self,
-    tzid: chrono_tz::Tz,
-  ) -> Result<Vec<chrono::DateTime<chrono_tz::Tz>>, String> {
+    tzid: rrule::Tz,
+  ) -> Result<Vec<rrule::DateTime>, String> {
     self
       .values
       .iter()
@@ -132,7 +129,7 @@ impl RDate {
 
     let tzid = match property.parameters().get("TZID") {
       Some(value) => {
-        let tz: chrono_tz::Tz = value
+        let tz: rrule::Tz = value
           .parse()
           .map_err(|_| format!("Invalid timezone: {}", value))?;
 

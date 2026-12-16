@@ -1,15 +1,14 @@
 //! A performant rust implementation of recurrence rules as defined in the [iCalendar RFC](https://datatracker.ietf.org/doc/html/rfc5545).
 //!
 //! This crate provides [`RRuleSet`] for working with recurrence rules. It has a collection of `DTSTART`, `RRULE`s, `EXRULE`s, `RDATE`s and `EXDATE`s. Both the `RRULE` and `EXRULE`
-//! properties are represented by the [`RRule`] type and the `DTSTART`, `RDATE` and `EXDATE` properties are represented by the [`chrono::DateTime<Tz>`].
+//! properties are represented by the [`RRule`] type and the `DTSTART`, `RDATE` and `EXDATE` properties are represented by the [`DateTime`].
 //!
 //! # Building `RRule` and `RRuleSet`
 //! [`RRuleSet`] and [`RRule`] both implements the [`std::str::FromStr`] trait so that it can be parsed and built from a string representation.
-//! [`RRuleSet`] can also be built by composing multiple [`RRule`]s for its `rrule` and `exrule` properties and [`chrono::DateTime<Tz>`] for its
+//! [`RRuleSet`] can also be built by composing multiple [`RRule`]s for its `rrule` and `exrule` properties and [`DateTime`] for its
 //! `dt_start`, `exdate` and `rdate` properties. See the examples below.
 //!
 //! ```rust
-//! use chrono::{DateTime, TimeZone};
 //! use rrule::{RRuleSet, RRule, Tz, Unvalidated, Frequency};
 //!
 //! // Parse a single RRule string. Useful when you don't have a start date yet or
@@ -46,7 +45,6 @@
 //! [`RRuleSet`] implements the `IntoIterator` trait which allows for very flexible queries.
 //! All the methods above use the iterator trait in its implementation as shown below.
 //! ```rust
-//! use chrono::{DateTime, TimeZone};
 //! use rrule::{RRuleSet, Tz};
 //!
 //! let rrule: RRuleSet = "DTSTART:20120201T093000Z\nRRULE:FREQ=DAILY;COUNT=3".parse().unwrap();
@@ -55,16 +53,15 @@
 //! // All dates
 //! assert_eq!(
 //!     vec![
-//!         DateTime::parse_from_rfc3339("2012-02-01T09:30:00+00:00").unwrap(),
-//!         DateTime::parse_from_rfc3339("2012-02-02T09:30:00+00:00").unwrap(),
-//!         DateTime::parse_from_rfc3339("2012-02-03T09:30:00+00:00").unwrap(),
+//!         Tz::UTC.with_ymd_and_hms(2012, 2, 1, 9, 30, 0).unwrap(),
+//!         Tz::UTC.with_ymd_and_hms(2012, 2, 2, 9, 30, 0).unwrap(),
+//!         Tz::UTC.with_ymd_and_hms(2012, 2, 3, 9, 30, 0).unwrap(),
 //!     ],
 //!     result.dates
 //! );
 //! ```
 //! Find all events that are within a given range.
 //! ```rust
-//!  use chrono::{DateTime, TimeZone};
 //!  use rrule::{RRuleSet, Tz};
 //!
 //! let rrule: RRuleSet = "DTSTART:20120201T093000Z\nRRULE:FREQ=DAILY;COUNT=3".parse().unwrap();
@@ -78,8 +75,8 @@
 //!
 //! assert_eq!(
 //!     vec![
-//!         DateTime::parse_from_rfc3339("2012-02-02T09:30:00+00:00").unwrap(),
-//!         DateTime::parse_from_rfc3339("2012-02-03T09:30:00+00:00").unwrap(),
+//!         Tz::UTC.with_ymd_and_hms(2012, 2, 2, 9, 30, 0).unwrap(),
+//!         Tz::UTC.with_ymd_and_hms(2012, 2, 3, 9, 30, 0).unwrap(),
 //!     ],
 //!     result.dates
 //! );
@@ -101,8 +98,9 @@ mod parser;
 mod tests;
 mod validator;
 
-pub use crate::core::{Frequency, NWeekday, RRule, RRuleResult, RRuleSet, Tz};
+pub use crate::core::{DateTime, Frequency, Month, NWeekday, RRule, RRuleResult, RRuleSet};
+pub use crate::core::{LocalResult, Tz, UnknownTimeZone};
 pub use crate::core::{Unvalidated, Validated};
-pub use chrono::Weekday;
+pub use jiff::civil::Weekday;
 pub use error::{ParseError, RRuleError, ValidationError};
 pub use iter::RRuleSetIter;

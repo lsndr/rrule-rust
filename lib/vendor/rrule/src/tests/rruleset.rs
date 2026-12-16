@@ -9,7 +9,7 @@ fn rrule_and_exrule() {
     let rrule1 = RRule {
         freq: Frequency::Yearly,
         count: Some(6),
-        by_weekday: vec![NWeekday::Every(Weekday::Tue), NWeekday::Every(Weekday::Thu)],
+        by_weekday: vec![NWeekday::Every(Weekday::Tuesday), NWeekday::Every(Weekday::Thursday)],
         by_hour: vec![9],
         by_minute: vec![0],
         by_second: vec![0],
@@ -20,7 +20,7 @@ fn rrule_and_exrule() {
     let rrule2 = RRule {
         freq: Frequency::Yearly,
         count: Some(3),
-        by_weekday: vec![NWeekday::Every(Weekday::Thu)],
+        by_weekday: vec![NWeekday::Every(Weekday::Thursday)],
         by_hour: vec![9],
         by_minute: vec![0],
         by_second: vec![0],
@@ -75,7 +75,7 @@ fn setdate_and_exrule() {
     let rrule = RRule {
         freq: Frequency::Yearly,
         count: Some(3),
-        by_weekday: vec![NWeekday::Every(Weekday::Thu)],
+        by_weekday: vec![NWeekday::Every(Weekday::Thursday)],
         by_hour: vec![9],
         by_minute: vec![0],
         by_second: vec![0],
@@ -110,7 +110,7 @@ fn rrule_and_exdate_1() {
     let rrule = RRule {
         freq: Frequency::Yearly,
         count: Some(6),
-        by_weekday: vec![NWeekday::Every(Weekday::Tue), NWeekday::Every(Weekday::Thu)],
+        by_weekday: vec![NWeekday::Every(Weekday::Tuesday), NWeekday::Every(Weekday::Thursday)],
         by_hour: vec![9],
         by_minute: vec![0],
         by_second: vec![0],
@@ -526,7 +526,7 @@ fn weekly_with_interval_1() {
         by_hour: vec![9],
         by_minute: vec![0],
         by_second: vec![0],
-        by_weekday: vec![NWeekday::Every(Weekday::Mon)],
+        by_weekday: vec![NWeekday::Every(Weekday::Monday)],
         ..Default::default()
     };
     // 4th is Monday
@@ -550,7 +550,7 @@ fn weekly_with_interval_2() {
         by_hour: vec![9],
         by_minute: vec![0],
         by_second: vec![0],
-        by_weekday: vec![NWeekday::Every(Weekday::Mon)],
+        by_weekday: vec![NWeekday::Every(Weekday::Monday)],
         interval: 2,
         ..Default::default()
     };

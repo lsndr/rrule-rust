@@ -225,7 +225,6 @@ pub trait ToRRuleSet {
 impl ToRRuleSet for RRuleSet {
   fn to_rrule_set(&self) -> Result<rrule::RRuleSet, String> {
     let dtstart = self.dtstart.to_datetime()?;
-    let dtstart = dtstart.with_timezone(&rrule::Tz::Tz(dtstart.timezone()));
 
     let mut rrule_set = rrule::RRuleSet::new(dtstart);
 
@@ -241,7 +240,7 @@ impl ToRRuleSet for RRuleSet {
       let datetimes = exdate.to_datetimes(&self.dtstart)?;
 
       for datetime in datetimes.into_iter() {
-        rrule_set = rrule_set.exdate(datetime.with_timezone(&rrule::Tz::Tz(datetime.timezone())));
+        rrule_set = rrule_set.exdate(datetime);
       }
     }
 
@@ -249,7 +248,7 @@ impl ToRRuleSet for RRuleSet {
       let datetimes = rdate.to_datetimes(&self.dtstart)?;
 
       for datetime in datetimes.into_iter() {
-        rrule_set = rrule_set.rdate(datetime.with_timezone(&rrule::Tz::Tz(datetime.timezone())));
+        rrule_set = rrule_set.rdate(datetime);
       }
     }
 

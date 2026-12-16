@@ -59,8 +59,7 @@ impl MonthInfo {
             for by_weekday in &rrule.by_weekday {
                 // Only check Nth occurrences here
                 if let NWeekday::Nth(number, weekday) = by_weekday {
-                    let weekday = i16::try_from(weekday.num_days_from_monday())
-                        .expect("num_days_from_monday is between 0 and 6 which is covered by i16");
+                    let weekday = i16::from(weekday.to_monday_zero_offset());
                     let nth_weekday = if *number < 0 {
                         let number = match u32::try_from(-number) {
                             Ok(num) => num,
@@ -121,9 +120,9 @@ impl MonthInfo {
 
 #[cfg(test)]
 mod tests {
-    use chrono::{TimeZone, Weekday};
 
     use crate::core::Tz;
+    use crate::Weekday;
 
     use super::*;
 
@@ -165,9 +164,9 @@ mod tests {
         let rrule = RRule {
             freq: Frequency::Yearly,
             by_weekday: vec![
-                NWeekday::new(None, Weekday::Mon),
-                NWeekday::new(Some(-2), Weekday::Thu),
-                NWeekday::new(Some(1), Weekday::Thu),
+                NWeekday::new(None, Weekday::Monday),
+                NWeekday::new(Some(-2), Weekday::Thursday),
+                NWeekday::new(Some(1), Weekday::Thursday),
             ],
             ..Default::default()
         }
@@ -192,9 +191,9 @@ mod tests {
         let rrule = RRule {
             freq: Frequency::Monthly,
             by_weekday: vec![
-                NWeekday::new(None, Weekday::Mon),
-                NWeekday::new(Some(-2), Weekday::Thu),
-                NWeekday::new(Some(1), Weekday::Thu),
+                NWeekday::new(None, Weekday::Monday),
+                NWeekday::new(Some(-2), Weekday::Thursday),
+                NWeekday::new(Some(1), Weekday::Thursday),
             ],
             ..Default::default()
         }

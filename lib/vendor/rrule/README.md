@@ -72,12 +72,10 @@ You should read the [security docs](https://github.com/fmeringdal/rust-rrule/blo
 
 ## Limitation and limits
 
-All dates are limited to the range or years +/-262_000[^1] because of [Chrono][chrono] limits.
-See [Chrono's limits for more info](https://github.com/chronotope/chrono#limitations).
+All dates are limited to the years -9999 to 9999 because of [jiff][jiff] limits.
 
-Supported timezones are limited to by the timezones that [Chrono-Tz][chrono-tz] supports.
-This is equivalent to the IANA database.
-See [Chrono-Tz's limits for more info](https://github.com/chronotope/chrono-tz/#limiting-the-timezone-table-to-zones-of-interest).
+Supported timezones are the ones of the IANA database bundled with [jiff][jiff].
+Floating times (without `Z` and without `TZID`) are not supported.
 
 ### Validation Limits
 
@@ -114,9 +112,7 @@ The code in this project is licensed under the [MIT](LICENSE-MIT) or [Apache 2.0
 
 All contributions to this project will be similarly licensed.
 
-[chrono]: https://github.com/chronotope/chrono
-[chrono-tz]: https://github.com/chronotope/chrono-tz/
+[jiff]: https://github.com/BurntSushi/jiff
 [ical_spec]: https://icalendar.org/iCalendar-RFC-5545/3-3-10-recurrence-rule.html
 [dtstart_property]: https://icalendar.org/iCalendar-RFC-5545/3-8-2-4-date-time-start.html
 
-[^1]: See [validation limits](#validation_limits) sections more info.

@@ -2,6 +2,7 @@ import {
   RRule,
   RRuleSet,
   Frequency,
+  Month,
   Weekday,
   DateTime,
   DtStart,
@@ -212,5 +213,50 @@ describe('Weekly', () => {
       DateTime.create(1997, 8, 31, 9, 0, 0, false),
     ]);
     expect([...set]).toEqualPlain(dates);
+  });
+
+  // BUG: numeric BYDAY is invalid with WEEKLY and is neither rejected nor
+  // treated as a plain weekday. BYDAY is ignored and consecutive days are returned.
+  it.fails('by numeric weekday', () => {
+    const rrule = new RRule(Frequency.Weekly).setCount(3).setByWeekday([
+      { n: 1, weekday: Weekday.Tuesday },
+      { n: -1, weekday: Weekday.Thursday },
+    ]);
+    const set = new RRuleSet(
+      new DtStart({
+        value: DateTime.create(1997, 9, 2, 9, 0, 0, false),
+        tzid: 'US/Eastern',
+      }),
+    ).addRRule(rrule);
+
+    expect(set.all()).toEqualPlain([
+      DateTime.create(1997, 9, 2, 9, 0, 0, false),
+      DateTime.create(1997, 9, 4, 9, 0, 0, false),
+      DateTime.create(1997, 9, 9, 9, 0, 0, false),
+    ]);
+  });
+
+  // BUG: numeric BYDAY is invalid with WEEKLY and is neither rejected nor
+  // treated as a plain weekday. BYDAY is ignored and consecutive days are returned.
+  it.fails('by month and numeric weekday', () => {
+    const rrule = new RRule(Frequency.Weekly)
+      .setCount(3)
+      .setByMonth([Month.January, Month.March])
+      .setByWeekday([
+        { n: 1, weekday: Weekday.Tuesday },
+        { n: -1, weekday: Weekday.Thursday },
+      ]);
+    const set = new RRuleSet(
+      new DtStart({
+        value: DateTime.create(1997, 9, 2, 9, 0, 0, false),
+        tzid: 'US/Eastern',
+      }),
+    ).addRRule(rrule);
+
+    expect(set.all()).toEqualPlain([
+      DateTime.create(1998, 1, 1, 9, 0, 0, false),
+      DateTime.create(1998, 1, 6, 9, 0, 0, false),
+      DateTime.create(1998, 1, 8, 9, 0, 0, false),
+    ]);
   });
 });

@@ -77,10 +77,10 @@ impl Property {
   }
 
   fn parse_name(str: &str) -> Result<(String, Value), Error> {
-    let name_params: Vec<&str> = str.split(';').take(2).collect();
+    let (name, params) = str.split_once(';').unwrap_or((str, ""));
 
-    let name = name_params[0].trim().to_uppercase();
-    let params = Self::parse_parameters(name_params.get(1).unwrap_or(&"").trim())?;
+    let name = name.trim().to_uppercase();
+    let params = Self::parse_parameters(params.trim())?;
 
     Ok((name, params))
   }

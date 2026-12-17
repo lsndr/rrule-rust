@@ -451,6 +451,49 @@ describe(RRuleSet, () => {
     expect(RRuleSet.fromString(set.toString()).all()).toEqualPlain(set.all());
   });
 
+  describe('parameter order', () => {
+    it('should parse DTSTART with VALUE before TZID', () => {
+      const set = RRuleSet.fromString(
+        'DTSTART;VALUE=DATE-TIME;TZID=Europe/Brussels:19970902T090000\nRRULE:FREQ=YEARLY;COUNT=2',
+      );
+
+      expect(set.all()).toEqualPlain([
+        DateTime.create(1997, 9, 2, 9, 0, 0, false),
+        DateTime.create(1998, 9, 2, 9, 0, 0, false),
+      ]);
+    });
+
+    it('should check VALUE when it follows TZID in DTSTART', () => {
+      const act = () =>
+        RRuleSet.fromString(
+          'DTSTART;TZID=Europe/Brussels;VALUE=DATE:19970902T090000\nRRULE:FREQ=YEARLY;COUNT=2',
+        );
+
+      expect(act).toThrow();
+    });
+
+    it('should parse EXDATE with VALUE before TZID', () => {
+      const set = RRuleSet.fromString(
+        'DTSTART;TZID=Europe/Brussels:19970902T090000\nRRULE:FREQ=YEARLY;COUNT=2\nEXDATE;VALUE=DATE-TIME;TZID=Europe/Brussels:19970902T090000',
+      );
+
+      expect(set.all()).toEqualPlain([
+        DateTime.create(1998, 9, 2, 9, 0, 0, false),
+      ]);
+    });
+
+    it('should parse RDATE with VALUE before TZID', () => {
+      const set = RRuleSet.fromString(
+        'DTSTART;TZID=Europe/Brussels:19970902T090000\nRRULE:FREQ=YEARLY;COUNT=1\nRDATE;VALUE=DATE-TIME;TZID=Europe/Brussels:19980101T090000',
+      );
+
+      expect(set.all()).toEqualPlain([
+        DateTime.create(1997, 9, 2, 9, 0, 0, false),
+        DateTime.create(1998, 1, 1, 9, 0, 0, false),
+      ]);
+    });
+  });
+
   describe('known bugs', () => {
     // BUG: RFC 5545 3.3.5 forbids TZID on a UTC date-time (trailing Z),
     // but the string is accepted.
@@ -461,20 +504,6 @@ describe(RRuleSet, () => {
         );
 
       expect(act).toThrow();
-    });
-
-    // BUG: DTSTART;VALUE=DATE-TIME;TZID=... fails with "TZID is requred for
-    // non-UTC DTSTART": parameters are order dependent, but RFC 5545 3.2
-    // allows any order. DTSTART;TZID=...;VALUE=DATE-TIME works.
-    it.fails('should parse DTSTART with VALUE before TZID', () => {
-      const set = RRuleSet.fromString(
-        'DTSTART;VALUE=DATE-TIME;TZID=Europe/Brussels:19970902T090000\nRRULE:FREQ=YEARLY;COUNT=2',
-      );
-
-      expect(set.all()).toEqualPlain([
-        DateTime.create(1997, 9, 2, 9, 0, 0, false),
-        DateTime.create(1998, 9, 2, 9, 0, 0, false),
-      ]);
     });
   });
 });

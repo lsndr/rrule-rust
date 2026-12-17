@@ -55,3 +55,25 @@ fn issue_111() {
     let rrule_str = format!("{}", rrule.unwrap());
     assert!(rrule_str.contains("WKST=SU"));
 }
+
+#[test]
+fn issue_878_numeric_byday_ignored_for_daily_and_hourly() {
+    for freq in ["DAILY", "HOURLY"] {
+        let rrule_set = format!(
+            "DTSTART;TZID=America/New_York:19970902T090000\nRRULE:FREQ={freq};COUNT=3;BYDAY=1TU,-1TH"
+        )
+        .parse::<RRuleSet>()
+        .unwrap();
+        let dates = rrule_set.clone().all(3).dates;
+        let days: Vec<_> = dates.iter().map(|d| d.day()).collect();
+        if freq == "DAILY" {
+            assert_eq!(days, vec![2, 4, 9]);
+        } else {
+            assert!(dates.iter().all(|d| matches!(
+                d.weekday(),
+                jiff::civil::Weekday::Tuesday | jiff::civil::Weekday::Thursday
+            )));
+        }
+        let s = rrule_set.to_string(); assert!(s.contains("-1TH"), "{s}");
+    }
+}

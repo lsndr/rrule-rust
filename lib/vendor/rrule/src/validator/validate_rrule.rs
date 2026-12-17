@@ -81,7 +81,7 @@ fn validate_by_set_pos(
 ) -> Result<(), ValidationError> {
     validate_not_equal_for_vec(&0, &rrule.by_set_pos, "BYSETPOS")?;
     let range = match rrule.freq {
-        Frequency::Yearly | Frequency::Daily => -366..=366, // TODO is the daily range correct?
+        Frequency::Yearly | Frequency::Daily => -366..=366, // TODO is the daily range correct? Note: `n` is ignored for freq finer than MONTHLY (#878).
         Frequency::Monthly => -31..=31,
         Frequency::Weekly => -53..=53,
         Frequency::Hourly => -24..=24,

@@ -80,4 +80,17 @@ describe(RRule, () => {
 
     expect(act).toThrow('Invalid WKST value: Invalid');
   });
+
+  it.each(['DAILY', 'WEEKLY', 'HOURLY'])(
+    'should parse and serialize a numeric weekday with %s',
+    (freq) => {
+      const rule = RRule.fromString(`FREQ=${freq};COUNT=3;BYDAY=1TU,-1TH`);
+
+      expect(rule.byWeekday).toEqual([
+        { n: 1, weekday: Weekday.Tuesday },
+        { n: -1, weekday: Weekday.Thursday },
+      ]);
+      expect(rule.toString()).toBe(`RRULE:FREQ=${freq};COUNT=3;BYDAY=1TU,-1TH`);
+    },
+  );
 });

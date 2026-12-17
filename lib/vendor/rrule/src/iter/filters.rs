@@ -1,4 +1,4 @@
-use crate::{NWeekday, RRule};
+use crate::{Frequency, NWeekday, RRule};
 
 use super::iterinfo::IterInfo;
 
@@ -39,12 +39,16 @@ fn is_filtered_by_week_number(ii: &IterInfo, current_day: usize, rrule: &RRule) 
 }
 
 fn is_filtered_by_weekday(ii: &IterInfo, current_day: usize, rrule: &RRule) -> bool {
+    // RFC 5545 only allows numeric BYDAY with MONTHLY/YEARLY. For finer
+    // frequencies the number is ignored and treated as a plain weekday (#878).
+    let ignore_n = rrule.freq > Frequency::Monthly;
     let mut by_weekday_every_week_only = rrule
         .by_weekday
         .iter()
         .filter_map(|by_weekday| match by_weekday {
-            // Get only `Every` occurrences.
             NWeekday::Every(weekday) => Some(u32::from(weekday.to_monday_zero_offset().unsigned_abs())),
+            NWeekday::Nth(_, weekday) if ignore_n => Some(u32::from(weekday.to_monday_zero_offset().unsigned_abs())),
+            // Handled by the neg weekday mask.
             NWeekday::Nth(_, _) => None,
         })
         .peekable();

@@ -38,7 +38,7 @@ pub enum ValidationError {
         "`INTERVAL` is `{0}`, is higher than expected, make sure this is correct. \
             See 'validator limits' in docs for more info."
     )]
-    TooBigInterval(u16),
+    TooBigInterval(u32),
     #[error(
         "`DTSTART` year is `{0}`, is higher/lower than expected, make sure this is correct. \
             See 'validator limits' in docs for more info."

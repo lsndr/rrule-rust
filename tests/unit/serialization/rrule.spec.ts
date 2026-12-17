@@ -62,6 +62,13 @@ describe(RRule, () => {
     expect(act).toThrow('Invalid INTERVAL value: Invalid');
   });
 
+  it('should parse and serialize an interval above 65535', () => {
+    const rule = RRule.fromString('FREQ=SECONDLY;INTERVAL=90061;COUNT=3');
+
+    expect(rule.interval).toBe(90061);
+    expect(rule.toString()).toBe('RRULE:FREQ=SECONDLY;INTERVAL=90061;COUNT=3');
+  });
+
   it('should throw error on invalid individual recurrence rule until', () => {
     const act = () => RRule.fromString('FREQ=DAILY;UNTIL=Invalid');
 

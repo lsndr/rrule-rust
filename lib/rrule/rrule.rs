@@ -14,7 +14,7 @@ use crate::serialization::{
 pub struct RRule {
   until: Option<DateTime>,
   frequency: Frequency,
-  interval: Option<u16>,
+  interval: Option<u32>,
   count: Option<u32>,
   weekstart: Option<Weekday>,
   by_weekday: Vec<NWeekday>,
@@ -48,7 +48,7 @@ impl RRule {
     }
   }
 
-  pub fn set_interval(self, interval: Option<u16>) -> Self {
+  pub fn set_interval(self, interval: Option<u32>) -> Self {
     Self { interval, ..self }
   }
 
@@ -107,7 +107,7 @@ impl RRule {
     &self.frequency
   }
 
-  pub fn interval(&self) -> Option<u16> {
+  pub fn interval(&self) -> Option<u32> {
     self.interval
   }
 
@@ -260,7 +260,7 @@ impl RRule {
       None => return Err("FREQ is required".to_string()),
     };
 
-    let interval = value.get_as::<u16>("INTERVAL")?;
+    let interval = value.get_as::<u32>("INTERVAL")?;
     let until = value.get_as::<DateTime>("UNTIL")?;
     let count = value.get_as::<u32>("COUNT")?;
     let by_hour = value.get_as_vec::<u8>("BYHOUR")?;

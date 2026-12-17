@@ -58,26 +58,37 @@ impl DateTimeIter {
         }
     }
 
-    fn increment_yearly(&mut self, interval: u16) -> Result<(), RRuleError> {
-        self.year += i32::from(interval);
+    fn increment_yearly(&mut self, interval: u32) -> Result<(), RRuleError> {
+        self.year = i32::try_from(interval)
+            .ok()
+            .and_then(|interval| self.year.checked_add(interval))
+            .ok_or_else(|| {
+                RRuleError::new_iter_err("unexpected high year, please decrease the interval")
+            })?;
         checks::check_year_range(self.year)?;
         self.fix_day()
     }
 
-    fn increment_monthly(&mut self, interval: u16) -> Result<(), RRuleError> {
-        self.month += u32::from(interval);
+    fn increment_monthly(&mut self, interval: u32) -> Result<(), RRuleError> {
+        self.month = checked_add_u32(
+            self.month,
+            interval,
+            Some("please decrease the rrule interval"),
+        )?;
         if self.month > 12 {
-            let mut year_div = u16::try_from(self.month).map_err(|_| {
-                RRuleError::new_iter_err(
-                    "Encountered a too high new month. Please decrease the rrule interval.",
-                )
-            })? / 12;
+            let mut year_div = self.month / 12;
             self.month %= 12;
             if self.month == 0 {
                 self.month = 12;
                 year_div -= 1;
             }
-            self.year += i32::from(year_div);
+            // `year_div` is at most `u32::MAX / 12`, which fits in an `i32`.
+            self.year = i32::try_from(year_div)
+                .ok()
+                .and_then(|year_div| self.year.checked_add(year_div))
+                .ok_or_else(|| {
+                    RRuleError::new_iter_err("unexpected high year, please decrease the interval")
+                })?;
             checks::check_year_range(self.year)?;
         }
         Ok(())
@@ -96,21 +107,21 @@ impl DateTimeIter {
         (year_day_mod + year_start_weekday) % 7
     }
 
-    fn increment_weekly(&mut self, interval: u16, week_start: Weekday) -> Result<(), RRuleError> {
+    fn increment_weekly(&mut self, interval: u32, week_start: Weekday) -> Result<(), RRuleError> {
         let weekday = self.get_weekday();
         let option_week_start = u32::from(week_start.to_monday_zero_offset().unsigned_abs());
-        let interval = u32::from(interval);
+        let interval = checked_mul_u32(interval, 7, Some("please decrease `INTERVAL`"))?;
         // Calculate the amount of day to move forward.
         let day_delta = if option_week_start > weekday {
             // `weekday` and `option_week_start` can only be in range `0..=6`
             // `option_week_start` > `weekday` so:
             // `(weekday + 1 + 6 - option_week_start)` > 0 so can never be negative.
-            interval * 7 - (weekday + 7 - option_week_start)
+            interval - (weekday + 7 - option_week_start)
         } else {
             // This can also never be negative
-            interval * 7 - (weekday - option_week_start)
+            interval - (weekday - option_week_start)
         };
-        self.day += day_delta;
+        self.day = checked_add_u32(self.day, day_delta, Some("please decrease `INTERVAL`"))?;
         self.fix_day()
     }
 
@@ -148,23 +159,23 @@ impl DateTimeIter {
         Ok(())
     }
 
-    fn increment_daily(&mut self, interval: u16) -> Result<(), RRuleError> {
-        self.day += u32::from(interval);
+    fn increment_daily(&mut self, interval: u32) -> Result<(), RRuleError> {
+        self.day = checked_add_u32(self.day, interval, Some("please decrease `INTERVAL`"))?;
         self.fix_day()
     }
 
     fn increment_hourly(
         &mut self,
-        interval: u16,
+        interval: u32,
         by_hour: &[u8],
         increment_day: bool,
     ) -> Result<(), RRuleError> {
         if increment_day {
             // Jump to one iteration before the next day
-            let temp_value = (23 - self.hour) / u32::from(interval);
+            let temp_value = (23 - self.hour) / interval;
             self.hour += checked_mul_u32(
                 temp_value,
-                u32::from(interval),
+                interval,
                 Some("please decrease `INTERVAL`"),
             )?;
         }
@@ -174,7 +185,7 @@ impl DateTimeIter {
         loop {
             self.hour = checked_add_u32(
                 self.hour,
-                u32::from(interval),
+                interval,
                 Some("please decrease `INTERVAL`"),
             )?;
             let new_hours = u8::try_from(self.hour % 24).expect("range 0-23 is covered by u8");
@@ -189,9 +200,7 @@ impl DateTimeIter {
             prev_hours |= 1 << new_hours;
         }
 
-        let new_days = u16::try_from(self.hour / 24).map_err(|_| {
-            RRuleError::new_iter_err("unexpected high hour, please decrease the interval")
-        })?;
+        let new_days = self.hour / 24;
         self.hour %= 24;
         if new_days > 0 {
             self.increment_daily(new_days)
@@ -202,7 +211,7 @@ impl DateTimeIter {
 
     fn increment_minutely(
         &mut self,
-        interval: u16,
+        interval: u32,
         by_hour: &[u8],
         by_minute: &[u8],
         increment_day: bool,
@@ -210,10 +219,10 @@ impl DateTimeIter {
         if increment_day {
             // Jump to one iteration before the next day
             let minutes_total = self.hour * 60 + self.minute;
-            let temp_value = (MINUTES_IN_A_DAY - 1 - minutes_total) / u32::from(interval);
+            let temp_value = (MINUTES_IN_A_DAY - 1 - minutes_total) / interval;
             self.minute += checked_mul_u32(
                 temp_value,
-                u32::from(interval),
+                interval,
                 Some("please decrease `INTERVAL`"),
             )?;
         }
@@ -221,10 +230,9 @@ impl DateTimeIter {
         // One bit per minute of the day.
         let mut prev_values = [0_u64; (MINUTES_IN_A_DAY as usize).div_ceil(64)];
         loop {
-            self.minute += u32::from(interval);
-            let hours_div = u16::try_from(self.minute / 60).map_err(|_| {
-                RRuleError::new_iter_err("unexpected high minute, please decrease interval")
-            })?;
+            self.minute =
+                checked_add_u32(self.minute, interval, Some("please decrease `INTERVAL`"))?;
+            let hours_div = self.minute / 60;
             if hours_div > 0 {
                 self.minute %= 60;
                 self.increment_hourly(hours_div, by_hour, increment_day)?;
@@ -254,7 +262,7 @@ impl DateTimeIter {
 
     fn increment_secondly(
         &mut self,
-        interval: u16,
+        interval: u32,
         by_hour: &[u8],
         by_minute: &[u8],
         by_second: &[u8],
@@ -263,20 +271,19 @@ impl DateTimeIter {
         if increment_day {
             // Jump to one iteration before the next day
             let total_seconds = self.hour * 3600 + self.minute * 60 + self.second;
-            let temp_value = (SECONDS_IN_A_DAY - 1 - total_seconds) / u32::from(interval);
+            let temp_value = (SECONDS_IN_A_DAY - 1 - total_seconds) / interval;
             self.second += checked_mul_u32(
                 temp_value,
-                u32::from(interval),
+                interval,
                 Some("please decrease `INTERVAL`"),
             )?;
         }
 
         let mut prev_values = HashSet::new();
         loop {
-            self.second += u32::from(interval);
-            let minutes_div = u16::try_from(self.second / 60).map_err(|_| {
-                RRuleError::new_iter_err("unexpected high second, please decrease interval")
-            })?;
+            self.second =
+                checked_add_u32(self.second, interval, Some("please decrease `INTERVAL`"))?;
+            let minutes_div = self.second / 60;
             if minutes_div > 0 {
                 self.second %= 60;
                 self.increment_minutely(minutes_div, by_hour, by_minute, increment_day)?;
@@ -747,6 +754,45 @@ mod tests {
             let res = counter_date.increment(&rrule, true);
             assert!(res.is_ok());
             assert_eq!(counter_date, expected_output);
+        }
+    }
+
+    #[test]
+    fn increments_counter_date_with_interval_above_u16_max() {
+        // 90061 seconds = 1 day, 1 hour, 1 minute and 1 second.
+        let mut counter_date = ymd_hms(1997, 9, 2, 9, 0, 0);
+        let rrule = RRule {
+            interval: 90061,
+            freq: Frequency::Secondly,
+            ..Default::default()
+        }
+        .validate(UTC.with_ymd_and_hms(1997, 9, 2, 9, 0, 0).unwrap())
+        .unwrap();
+
+        counter_date.increment(&rrule, false).unwrap();
+        assert_eq!(counter_date, ymd_hms(1997, 9, 3, 10, 1, 1));
+    }
+
+    #[test]
+    fn errors_instead_of_panicking_on_huge_intervals() {
+        for freq in [
+            Frequency::Yearly,
+            Frequency::Monthly,
+            Frequency::Weekly,
+            Frequency::Daily,
+            Frequency::Hourly,
+            Frequency::Minutely,
+        ] {
+            let mut counter_date = ymd_hms(1997, 9, 2, 9, 0, 0);
+            let rrule = RRule {
+                interval: u32::MAX,
+                freq,
+                ..Default::default()
+            }
+            .validate(UTC.with_ymd_and_hms(1997, 9, 2, 9, 0, 0).unwrap())
+            .unwrap();
+
+            assert!(counter_date.increment(&rrule, false).is_err(), "{freq:?}");
         }
     }
 }

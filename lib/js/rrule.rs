@@ -14,7 +14,7 @@ impl RRule {
   #[allow(clippy::too_many_arguments)]
   pub fn new(
     frequency: Frequency,
-    interval: Option<u16>,
+    interval: Option<u32>,
     count: Option<u32>,
     weekstart: Option<Weekday>,
     until: Option<Int32ArraySlice<'_>>,
@@ -79,7 +79,7 @@ impl RRule {
   }
 
   #[napi(getter)]
-  pub fn interval(&self) -> napi::Result<Option<u16>> {
+  pub fn interval(&self) -> napi::Result<Option<u32>> {
     Ok(self.rrule.interval())
   }
 

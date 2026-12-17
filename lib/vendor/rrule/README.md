@@ -89,13 +89,13 @@ Limitations:
 | Description | Arbitrary Limit | Crate Limit |
 |----------------------------------|-----------------------|-----------------------------|
 | Year range | -10_000..=10_000 | -262_000..=262_000 (Chrono) |
-| Max interval with freq Yearly | 10_000 (10000 years) | 65_535 (u16::MAX) |
-| Max interval with freq Monthly | 1_000 (~83 years) | 65_535 (u16::MAX) |
-| Max interval with freq Weekly | 1_000 (~19 years) | 65_535 (u16::MAX) |
-| Max interval with freq Daily | 10_000 (~27 years) | 65_535 (u16::MAX) |
-| Max interval with freq Hourly | 10_000 (~416 days) | 65_535 (u16::MAX) |
-| Max interval with freq Minutely | 10_000 (~7 days) | 65_535 (u16::MAX) |
-| Max interval with freq Secondly | 50_000 (~13 hours) | 65_535 (u16::MAX) |
+| Max interval with freq Yearly | 10_000 (10000 years) | 4_294_967_295 (u32::MAX) |
+| Max interval with freq Monthly | 1_000 (~83 years) | 4_294_967_295 (u32::MAX) |
+| Max interval with freq Weekly | 1_000 (~19 years) | 4_294_967_295 (u32::MAX) |
+| Max interval with freq Daily | 10_000 (~27 years) | 4_294_967_295 (u32::MAX) |
+| Max interval with freq Hourly | 10_000 (~416 days) | 4_294_967_295 (u32::MAX) |
+| Max interval with freq Minutely | 10_000 (~7 days) | 4_294_967_295 (u32::MAX) |
+| Max interval with freq Secondly | 50_000 (~13 hours) | 4_294_967_295 (u32::MAX) |
 | Iteration limit | 100_000 | 4_294_967_295 (u32::MAX) |
 
 By default, the "Arbitrary Limit" is used. If you instead want to use the "Crate Limit".

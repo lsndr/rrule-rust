@@ -8,7 +8,7 @@ use super::{
   dtstart::DtStart,
   exdate::ExDate,
   rdate::RDate,
-  rrule::{RRule, ToRRule},
+  rrule::{RRule, RuleKind, ToRRule},
 };
 
 #[derive(Clone)]
@@ -125,11 +125,11 @@ impl RRuleSet {
     properties.push(self.dtstart.to_property());
 
     for rrule in self.rrules.iter() {
-      properties.push(rrule.to_property());
+      properties.push(rrule.to_property(RuleKind::RRule));
     }
 
     for exrule in self.exrules.iter() {
-      properties.push(exrule.to_property());
+      properties.push(exrule.to_property(RuleKind::ExRule));
     }
 
     for exdate in self.exdates.iter() {

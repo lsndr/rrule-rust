@@ -10,6 +10,21 @@ use crate::serialization::{
   property::{Property, Value},
 };
 
+#[derive(Clone, Copy)]
+pub enum RuleKind {
+  RRule,
+  ExRule,
+}
+
+impl RuleKind {
+  fn name(self) -> &'static str {
+    match self {
+      Self::RRule => "RRULE",
+      Self::ExRule => "EXRULE",
+    }
+  }
+}
+
 #[derive(Clone)]
 pub struct RRule {
   until: Option<DateTime>,
@@ -159,7 +174,7 @@ impl RRule {
     self.until.as_ref()
   }
 
-  pub fn to_property(&self) -> Property {
+  pub fn to_property(&self, kind: RuleKind) -> Property {
     let mut value = Parameters::new();
 
     value.insert("FREQ".to_string(), self.frequency.to_string());
@@ -227,7 +242,7 @@ impl RRule {
     }
 
     Property::new(
-      "RRULE".to_string(),
+      kind.name().to_string(),
       Parameters::new(),
       Value::Parameters(value),
     )
@@ -357,6 +372,6 @@ impl ToRRule for RRule {
 
 impl fmt::Display for RRule {
   fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-    write!(f, "{}", self.to_property())
+    write!(f, "{}", self.to_property(RuleKind::RRule))
   }
 }

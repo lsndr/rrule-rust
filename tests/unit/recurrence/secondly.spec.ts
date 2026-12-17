@@ -27,9 +27,7 @@ describe('Secondly', () => {
     expect([...set]).toEqualPlain(dates);
   });
 
-  // BUG: INTERVAL above 65535 throws "Failed to convert u32 to u16",
-  // but RFC 5545 allows any positive integer.
-  it.fails('secondly with a large interval', () => {
+  it('secondly with a large interval', () => {
     const rrule = new RRule(Frequency.Secondly).setCount(3).setInterval(90061);
     const set = new RRuleSet(
       new DtStart({

@@ -23,6 +23,12 @@ This changes the public API and some behavior:
 - Daylight saving time keeps being applied after 2099. `chrono-tz` stopped there.
 - The examples were removed.
 
+### Larger INTERVAL
+
+`INTERVAL` is `u32` instead of `u16`, so values above 65535 are accepted as RFC 5545
+allows. The increments in `src/iter/counter_date.rs` use checked arithmetic and
+return an iteration error instead of overflowing.
+
 ### Speed
 
 None of these changes which dates are generated.

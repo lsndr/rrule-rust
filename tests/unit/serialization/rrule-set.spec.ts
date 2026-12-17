@@ -417,46 +417,41 @@ describe(RRuleSet, () => {
     );
   });
 
-  describe('known bugs', () => {
-    // BUG: RRule.to_property() hardcodes the `RRULE` name (lib/rrule/rrule.rs) and
-    // RRuleSet.to_properties() reuses it for exrules (lib/rrule/rrule_set.rs), so
-    // an exclusion rule is serialized as `RRULE:` instead of `EXRULE:`.
-    it.fails('should serialize exrule as EXRULE', () => {
-      const set = new RRuleSet(
-        new DtStart(DateTime.create(1999, 1, 4, 11, 0, 0, true)),
-      )
-        .addRRule(new RRule(Frequency.Daily))
-        .addExRule(new RRule(Frequency.Weekly).setInterval(2).setCount(1));
+  it('should serialize exrule as EXRULE', () => {
+    const set = new RRuleSet(
+      new DtStart(DateTime.create(1999, 1, 4, 11, 0, 0, true)),
+    )
+      .addRRule(new RRule(Frequency.Daily))
+      .addExRule(new RRule(Frequency.Weekly).setInterval(2).setCount(1));
 
-      expect(set.toString()).toBe(
-        'DTSTART:19990104T110000Z\nRRULE:FREQ=DAILY\nEXRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=1',
+    expect(set.toString()).toBe(
+      'DTSTART:19990104T110000Z\nRRULE:FREQ=DAILY\nEXRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=1',
+    );
+  });
+
+  it('should keep excluded dates after exrule round-trip', () => {
+    const set = new RRuleSet(
+      new DtStart({
+        value: DateTime.create(1997, 9, 2, 9, 0, 0, false),
+        tzid: 'US/Eastern',
+      }),
+    )
+      .addRRule(
+        new RRule(Frequency.Yearly)
+          .setCount(6)
+          .setByWeekday([Weekday.Tuesday, Weekday.Thursday]),
+      )
+      .addExRule(
+        new RRule(Frequency.Yearly)
+          .setCount(3)
+          .setByWeekday([Weekday.Thursday]),
       );
-    });
 
-    // BUG: same root cause, after a string round-trip the exclusion rule
-    // becomes an inclusion rule and the excluded dates come back.
-    it.fails('should keep excluded dates after exrule round-trip', () => {
-      const set = new RRuleSet(
-        new DtStart({
-          value: DateTime.create(1997, 9, 2, 9, 0, 0, false),
-          tzid: 'US/Eastern',
-        }),
-      )
-        .addRRule(
-          new RRule(Frequency.Yearly)
-            .setCount(6)
-            .setByWeekday([Weekday.Tuesday, Weekday.Thursday]),
-        )
-        .addExRule(
-          new RRule(Frequency.Yearly)
-            .setCount(3)
-            .setByWeekday([Weekday.Thursday]),
-        );
+    expect(set.all()).toHaveLength(3);
+    expect(RRuleSet.fromString(set.toString()).all()).toEqualPlain(set.all());
+  });
 
-      expect(set.all()).toHaveLength(3);
-      expect(RRuleSet.fromString(set.toString()).all()).toEqualPlain(set.all());
-    });
-
+  describe('known bugs', () => {
     // BUG: RFC 5545 3.3.5 forbids TZID on a UTC date-time (trailing Z),
     // but the string is accepted.
     it.fails('should throw when DTSTART has both TZID and UTC time', () => {

@@ -26,4 +26,22 @@ describe('Secondly', () => {
     ]);
     expect([...set]).toEqualPlain(dates);
   });
+
+  // BUG: INTERVAL above 65535 throws "Failed to convert u32 to u16",
+  // but RFC 5545 allows any positive integer.
+  it.fails('secondly with a large interval', () => {
+    const rrule = new RRule(Frequency.Secondly).setCount(3).setInterval(90061);
+    const set = new RRuleSet(
+      new DtStart({
+        value: DateTime.create(1997, 9, 2, 9, 0, 0, false),
+        tzid: 'US/Eastern',
+      }),
+    ).addRRule(rrule);
+
+    expect(set.all()).toEqualPlain([
+      DateTime.create(1997, 9, 2, 9, 0, 0, false),
+      DateTime.create(1997, 9, 3, 10, 1, 1, false),
+      DateTime.create(1997, 9, 4, 11, 2, 2, false),
+    ]);
+  });
 });

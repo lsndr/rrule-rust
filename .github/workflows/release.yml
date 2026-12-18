@@ -21,6 +21,8 @@ jobs:
       id-token: write
     needs:
       - build_and_test
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -45,7 +47,20 @@ jobs:
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: npm audit signatures
       - name: Release
+        id: release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: true
         run: npx semantic-release
+      - name: Detect released version
+        id: version
+        run: echo "version=$(git tag --points-at HEAD | grep '^v' | head -n1 || true)" >> "$GITHUB_OUTPUT"
+  e2e:
+    name: E2E
+    needs: release
+    if: needs.release.outputs.version != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e.yml
+    with:
+      version: ${{ needs.release.outputs.version }}

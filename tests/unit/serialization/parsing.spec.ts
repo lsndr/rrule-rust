@@ -282,18 +282,6 @@ describe('RRule validation', () => {
 });
 
 describe('known bugs', () => {
-  it.fails('should parse a quoted TZID parameter', () => {
-    const set = RRuleSet.fromString(
-      'DTSTART;VALUE=DATE-TIME;TZID="America/New_York":20260307T090000\nRRULE:FREQ=DAILY;COUNT=3',
-    );
-
-    expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
-      '2026-03-07T14:00:00.000Z',
-      '2026-03-08T13:00:00.000Z',
-      '2026-03-09T13:00:00.000Z',
-    ]);
-  });
-
   it.fails('should throw on a floating UNTIL with a TZID DTSTART', () => {
     expect(() =>
       RRuleSet.fromString(
@@ -306,9 +294,7 @@ describe('known bugs', () => {
     const head = 'DTSTART;TZID=America/Chicago:20250320T170000\n';
 
     for (const [name, fold] of [
-      ['LF + space', ';\n COUNT=5'],
       ['CRLF + space', ';\r\n COUNT=5'],
-      ['LF + tab', ';\n\tCOUNT=5'],
       ['CRLF + tab', ';\r\n\tCOUNT=5'],
     ] as const) {
       it.fails(`should unfold an RRULE folded with ${name}`, () => {

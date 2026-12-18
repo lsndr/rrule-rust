@@ -191,6 +191,186 @@ describe(RRuleSet, () => {
     });
   });
 
+  describe('exdate semantics', () => {
+    it('should exclude specific dates from a daily recurrence', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(10))
+        .addExDate(new ExDate(DateTime.utc(2025, 1, 3, 10, 0, 0)))
+        .addExDate(new ExDate(DateTime.utc(2025, 1, 5, 10, 0, 0)));
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-04T10:00:00.000Z',
+        '2025-01-06T10:00:00.000Z',
+        '2025-01-07T10:00:00.000Z',
+        '2025-01-08T10:00:00.000Z',
+        '2025-01-09T10:00:00.000Z',
+        '2025-01-10T10:00:00.000Z',
+      ]);
+    });
+
+    it('should accept several dates in one ExDate', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(5))
+        .addExDate(
+          new ExDate([
+            DateTime.utc(2025, 1, 2, 10, 0, 0),
+            DateTime.utc(2025, 1, 4, 10, 0, 0),
+          ]),
+        );
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-03T10:00:00.000Z',
+        '2025-01-05T10:00:00.000Z',
+      ]);
+    });
+
+    it('should have no effect when empty', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(3))
+        .setExDates([]);
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-03T10:00:00.000Z',
+      ]);
+    });
+
+    it('should have no effect when it matches nothing', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(3))
+        .addExDate(new ExDate(DateTime.utc(2025, 2, 1, 10, 0, 0)));
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-03T10:00:00.000Z',
+      ]);
+    });
+
+    it('should not exclude a date that differs only by time', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(3))
+        .addExDate(new ExDate(DateTime.utc(2025, 1, 2, 11, 0, 0)));
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-03T10:00:00.000Z',
+      ]);
+    });
+
+    it('should apply to between()', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily))
+        .addExDate(new ExDate(DateTime.utc(2025, 1, 3, 10, 0, 0)))
+        .addExDate(new ExDate(DateTime.utc(2025, 1, 7, 10, 0, 0)));
+
+      const dates = set.between(
+        DateTime.utc(2025, 1, 1, 0, 0, 0),
+        DateTime.utc(2025, 1, 10, 0, 0, 0),
+        true,
+      );
+
+      expect(dates.map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-04T10:00:00.000Z',
+        '2025-01-05T10:00:00.000Z',
+        '2025-01-06T10:00:00.000Z',
+        '2025-01-08T10:00:00.000Z',
+        '2025-01-09T10:00:00.000Z',
+      ]);
+    });
+  });
+
+  describe('rdate semantics', () => {
+    it('should add dates that do not match the rule', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(2))
+        .addRDate(new RDate(DateTime.utc(2025, 1, 20, 10, 0, 0)));
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-20T10:00:00.000Z',
+      ]);
+    });
+
+    it('should sort unsorted RDATE values among the occurrences', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(2))
+        .addRDate(
+          new RDate([
+            DateTime.utc(2025, 1, 20, 10, 0, 0),
+            DateTime.utc(2025, 1, 1, 5, 0, 0),
+            DateTime.utc(2025, 1, 10, 10, 0, 0),
+          ]),
+        );
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T05:00:00.000Z',
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-10T10:00:00.000Z',
+        '2025-01-20T10:00:00.000Z',
+      ]);
+    });
+
+    it('should include an RDATE that precedes DTSTART', () => {
+      const set = new RRuleSet(new DtStart(DateTime.utc(2026, 4, 1, 0, 0, 0)))
+        .addRRule(new RRule(Frequency.Daily).setCount(3))
+        .addRDate(new RDate(DateTime.utc(2026, 3, 30, 0, 0, 0)))
+        .addExDate(new ExDate(DateTime.utc(2026, 4, 2, 0, 0, 0)));
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2026-03-30T00:00:00.000Z',
+        '2026-04-01T00:00:00.000Z',
+        '2026-04-03T00:00:00.000Z',
+      ]);
+    });
+  });
+
+  describe('exdate and rdate semantics', () => {
+    it('should apply COUNT before RDATE and EXDATE', () => {
+      const set = RRuleSet.fromString(
+        [
+          'DTSTART;VALUE=DATE:20260401',
+          'RRULE:FREQ=DAILY;COUNT=3',
+          'RDATE;VALUE=DATE:20260405',
+          'EXDATE;VALUE=DATE:20260402',
+        ].join('\n'),
+      );
+
+      // Excluding 04-02 does not pull 04-04 in to make up the count.
+      expect(set.all().map((d) => d.toString())).toEqual([
+        '20260401',
+        '20260403',
+        '20260405',
+      ]);
+    });
+
+    it('should apply UNTIL only to the rule', () => {
+      const set = RRuleSet.fromString(
+        [
+          'DTSTART;VALUE=DATE:20260401',
+          'RRULE:FREQ=DAILY;UNTIL=20260403',
+          'RDATE;VALUE=DATE:20260405',
+          'EXDATE;VALUE=DATE:20260402',
+        ].join('\n'),
+      );
+
+      expect(set.all().map((d) => d.toString())).toEqual([
+        '20260401',
+        '20260403',
+        '20260405',
+      ]);
+    });
+  });
+
   describe('all', () => {
     it('should return cached data', () => {
       const set = new RRuleSet(
@@ -232,6 +412,28 @@ describe(RRuleSet, () => {
 
       expect(set.all(limit)).toHaveLength(length);
     });
+
+    it('should stop at the limit', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily));
+
+      expect(set.all(3).map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-03T10:00:00.000Z',
+      ]);
+    });
+
+    it('should return only the DTSTART occurrence for COUNT=1', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily).setCount(1));
+
+      expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+      ]);
+    });
   });
 
   describe('between', () => {
@@ -261,6 +463,137 @@ describe(RRuleSet, () => {
         DateTime.date(1997, 9, 7),
       ]);
       expect(dates1).toBe(dates2);
+    });
+
+    it('should include the boundaries when inclusive', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily).setCount(10));
+
+      const dates = set.between(
+        DateTime.utc(2025, 1, 3, 10, 0, 0),
+        DateTime.utc(2025, 1, 5, 10, 0, 0),
+        true,
+      );
+
+      expect(dates.map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-03T10:00:00.000Z',
+        '2025-01-04T10:00:00.000Z',
+        '2025-01-05T10:00:00.000Z',
+      ]);
+    });
+
+    it('should leave out the boundaries when exclusive', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily).setCount(10));
+
+      const dates = set.between(
+        DateTime.utc(2025, 1, 3, 10, 0, 0),
+        DateTime.utc(2025, 1, 5, 10, 0, 0),
+        false,
+      );
+
+      expect(dates.map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-04T10:00:00.000Z',
+      ]);
+    });
+
+    it('should exclude the boundaries by default', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily).setCount(10));
+
+      const dates = set.between(
+        DateTime.utc(2025, 1, 3, 10, 0, 0),
+        DateTime.utc(2025, 1, 5, 10, 0, 0),
+      );
+
+      expect(dates.map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-04T10:00:00.000Z',
+      ]);
+    });
+
+    it('should not return occurrences before DTSTART', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily).setCount(10));
+
+      const dates = set.between(
+        DateTime.utc(2024, 12, 1, 0, 0, 0),
+        DateTime.utc(2025, 1, 3, 10, 0, 0),
+        true,
+      );
+
+      expect(dates.map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-03T10:00:00.000Z',
+      ]);
+    });
+
+    it('should not exceed COUNT', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily).setCount(3));
+
+      const dates = set.between(
+        DateTime.utc(2025, 1, 1, 0, 0, 0),
+        DateTime.utc(2025, 1, 30, 10, 0, 0),
+        true,
+      );
+
+      expect(dates.map((d) => d.toDate().toISOString())).toEqual([
+        '2025-01-01T10:00:00.000Z',
+        '2025-01-02T10:00:00.000Z',
+        '2025-01-03T10:00:00.000Z',
+      ]);
+    });
+
+    it('should return nothing after the last occurrence', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily).setCount(3));
+
+      const dates = set.between(
+        DateTime.utc(2025, 1, 10, 10, 0, 0),
+        DateTime.utc(2025, 1, 30, 10, 0, 0),
+        true,
+      );
+
+      expect(dates).toEqual([]);
+    });
+
+    it('should return nothing for a window without occurrences', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily));
+
+      const dates = set.between(
+        DateTime.utc(2025, 1, 3, 11, 0, 0),
+        DateTime.utc(2025, 1, 3, 12, 0, 0),
+        true,
+      );
+
+      expect(dates).toEqual([]);
+    });
+
+    it('should find a window far after DTSTART on an unbounded rule', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)),
+      ).addRRule(new RRule(Frequency.Daily));
+
+      const dates = set.between(
+        DateTime.utc(2030, 6, 1, 0, 0, 0),
+        DateTime.utc(2030, 6, 3, 23, 0, 0),
+        true,
+      );
+
+      expect(dates.map((d) => d.toDate().toISOString())).toEqual([
+        '2030-06-01T10:00:00.000Z',
+        '2030-06-02T10:00:00.000Z',
+        '2030-06-03T10:00:00.000Z',
+      ]);
     });
   });
 
@@ -354,5 +687,52 @@ describe(RRuleSet, () => {
       expect(dates1[0]).toBe(dates2[0]);
       expect(dates1[1]).toBe(dates2[1]);
     });
+  });
+});
+
+// An RDATE equal to an RRULE occurrence is yielded twice instead of once
+// (RFC 5545 3.8.5.2: the recurrence set is a union).
+describe('known bugs', () => {
+  it.fails('should not repeat a date that is already an occurrence', () => {
+    const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+      .addRRule(new RRule(Frequency.Daily).setCount(3))
+      .addRDate(new RDate(DateTime.utc(2025, 1, 2, 10, 0, 0)));
+
+    expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+      '2025-01-01T10:00:00.000Z',
+      '2025-01-02T10:00:00.000Z',
+      '2025-01-03T10:00:00.000Z',
+    ]);
+  });
+
+  it.fails('should exclude from both the rule and the RDATE values', () => {
+    const set = new RRuleSet(new DtStart(DateTime.utc(2025, 1, 1, 10, 0, 0)))
+      .addRRule(new RRule(Frequency.Daily).setCount(10))
+      .addRDate(
+        new RDate([
+          DateTime.utc(2025, 1, 10, 10, 0, 0),
+          DateTime.utc(2025, 1, 15, 10, 0, 0),
+        ]),
+      )
+      .addExDate(
+        new ExDate([
+          DateTime.utc(2025, 1, 2, 10, 0, 0),
+          DateTime.utc(2025, 1, 15, 10, 0, 0),
+        ]),
+      );
+
+    // COUNT bounds the RRULE to Jan 1-10. Jan 10 duplicates an RDATE and
+    // Jan 15 is added then excluded.
+    expect(set.all().map((d) => d.toDate().toISOString())).toEqual([
+      '2025-01-01T10:00:00.000Z',
+      '2025-01-03T10:00:00.000Z',
+      '2025-01-04T10:00:00.000Z',
+      '2025-01-05T10:00:00.000Z',
+      '2025-01-06T10:00:00.000Z',
+      '2025-01-07T10:00:00.000Z',
+      '2025-01-08T10:00:00.000Z',
+      '2025-01-09T10:00:00.000Z',
+      '2025-01-10T10:00:00.000Z',
+    ]);
   });
 });

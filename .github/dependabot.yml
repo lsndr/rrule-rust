@@ -36,3 +36,10 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    ignore:
+      # Rust 1.100 bundles wasi-sdk 34, whose wasi-libc changed the signature of
+      # __wasilibc_futex_wait_atomic_wait. emnapi 1.x still defines the old one,
+      # so the wasm32-wasip1-threads build fails to link. Remove once emnapi
+      # ships a compatible stable release.
+      - dependency-name: 'rust-toolchain'
+        versions: ['>=1.100']

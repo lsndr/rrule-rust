@@ -68,6 +68,7 @@ impl IterInfo {
             .any(|by_weekday| matches!(by_weekday, NWeekday::Nth(_, _)));
 
         if contains_nth_by_weekday
+            && self.rrule.freq <= Frequency::Monthly
             && !(matches!(&self.month_info, Some(month_info) if month_info.last_month == month && month_info.last_year == year))
         {
             let new_month_info = MonthInfo::new(&self.year_info, month, &self.rrule);

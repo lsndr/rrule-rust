@@ -215,9 +215,7 @@ describe('Weekly', () => {
     expect([...set]).toEqualPlain(dates);
   });
 
-  // BUG: numeric BYDAY is invalid with WEEKLY and is neither rejected nor
-  // treated as a plain weekday. BYDAY is ignored and consecutive days are returned.
-  it.fails('by numeric weekday', () => {
+  it('by numeric weekday', () => {
     const rrule = new RRule(Frequency.Weekly).setCount(3).setByWeekday([
       { n: 1, weekday: Weekday.Tuesday },
       { n: -1, weekday: Weekday.Thursday },
@@ -236,9 +234,7 @@ describe('Weekly', () => {
     ]);
   });
 
-  // BUG: numeric BYDAY is invalid with WEEKLY and is neither rejected nor
-  // treated as a plain weekday. BYDAY is ignored and consecutive days are returned.
-  it.fails('by month and numeric weekday', () => {
+  it('by month and numeric weekday', () => {
     const rrule = new RRule(Frequency.Weekly)
       .setCount(3)
       .setByMonth([Month.January, Month.March])

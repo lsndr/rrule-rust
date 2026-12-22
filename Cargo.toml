@@ -9,7 +9,7 @@ path = "lib/lib.rs"
 
 [dependencies]
 indexmap = "2.14.0"
-itertools = "0.15.0"
+itertools = "0.16.0"
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always", "perf-inline"] }
 # The IANA timezone data that jiff bundles. Not used directly, it is listed so
 # that dependabot keeps it current.

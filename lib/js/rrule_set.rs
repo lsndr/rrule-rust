@@ -246,10 +246,16 @@ impl RRuleSet {
       .timestamp();
 
     for date in self.iterate()? {
-      let date_timestamp = date
-        .to_datetime(&timezone)
-        .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
-        .timestamp();
+      // An occurrence can be in another timezone than DTSTART, as an RDATE can,
+      // so its instant comes from its own offset. A date has none and is read in
+      // the DTSTART timezone.
+      let date_timestamp = match date.timestamp() {
+        Some(timestamp) => timestamp,
+        None => date
+          .to_datetime(&timezone)
+          .map_err(|e| napi::Error::new(napi::Status::GenericFailure, e))?
+          .timestamp(),
+      };
       let is_after = self.is_after(date_timestamp, after_timestamp, inclusive);
       let is_before = self.is_before(date_timestamp, before_timestamp, inclusive);
 

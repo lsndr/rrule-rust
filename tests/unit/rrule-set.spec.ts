@@ -437,6 +437,40 @@ describe(RRuleSet, () => {
   });
 
   describe('between', () => {
+    it('should compare an rdate from another timezone by its instant', () => {
+      // 20240102T200000 in Tokyo is 11:00 UTC
+      const set = RRuleSet.fromString(
+        'DTSTART:20240101T120000Z\n' +
+          'RRULE:FREQ=DAILY;COUNT=3\n' +
+          'RDATE;TZID=Asia/Tokyo:20240102T200000',
+      );
+
+      const dates = set.between(
+        DateTime.utc(2024, 1, 2, 0, 0, 0),
+        DateTime.utc(2024, 1, 2, 13, 0, 0),
+      );
+
+      expect(dates.map(String)).toEqual([
+        '20240102T200000',
+        '20240102T120000Z',
+      ]);
+    });
+
+    it('should not take the local time of an rdate as time in dtstart zone', () => {
+      const set = RRuleSet.fromString(
+        'DTSTART:20240101T120000Z\n' +
+          'RRULE:FREQ=DAILY;COUNT=1\n' +
+          'RDATE;TZID=Asia/Tokyo:20240102T200000',
+      );
+
+      const dates = set.between(
+        DateTime.utc(2024, 1, 2, 19, 0, 0),
+        DateTime.utc(2024, 1, 2, 21, 0, 0),
+      );
+
+      expect(dates).toEqual([]);
+    });
+
     it('should return cached data', () => {
       const set = new RRuleSet(
         new DtStart({

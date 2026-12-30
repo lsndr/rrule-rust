@@ -75,29 +75,39 @@ impl DateTime {
       None => *timezone,
     };
 
+    // A time that happens twice means the earlier instant, a skipped one is
+    // shifted forward by the length of the gap.
+    self
+      .local()
+      .and_then(|local| timezone.from_local_compatible(local))
+      .ok_or_else(|| format!("Invalid datetime: {}", self))
+  }
+
+  /// Seconds since the Unix epoch, `None` without a time and its offset.
+  pub fn timestamp(&self) -> Option<i64> {
+    let offset = self.time.as_ref()?.offset?;
+    let local_as_utc = rrule::Tz::UTC.from_local_compatible(self.local()?)?;
+
+    Some(local_as_utc.timestamp() - i64::from(offset))
+  }
+
+  /// The wall clock time, midnight for a date.
+  fn local(&self) -> Option<civil::DateTime> {
     let (hour, minute, second) = match &self.time {
       Some(time) => (time.hour, time.minute, time.second),
       None => (0, 0, 0),
     };
 
-    let local_datetime = || {
-      civil::DateTime::new(
-        self.year.try_into().ok()?,
-        self.month.try_into().ok()?,
-        self.day.try_into().ok()?,
-        hour.try_into().ok()?,
-        minute.try_into().ok()?,
-        second.try_into().ok()?,
-        0,
-      )
-      .ok()
-    };
-
-    // A time that happens twice means the earlier instant, a skipped one is
-    // shifted forward by the length of the gap.
-    local_datetime()
-      .and_then(|local_datetime| timezone.from_local_compatible(local_datetime))
-      .ok_or_else(|| format!("Invalid datetime: {}", self))
+    civil::DateTime::new(
+      self.year.try_into().ok()?,
+      self.month.try_into().ok()?,
+      self.day.try_into().ok()?,
+      hour.try_into().ok()?,
+      minute.try_into().ok()?,
+      second.try_into().ok()?,
+      0,
+    )
+    .ok()
   }
 
   pub fn derive_value_type(&self) -> ValueType {

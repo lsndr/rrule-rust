@@ -289,7 +289,9 @@ describe('known bugs', () => {
       ).all(),
     ).toThrow(/UNTIL/);
   });
+});
 
+describe('RRuleSet', () => {
   describe('line folding (RFC 5545 3.1)', () => {
     const head = 'DTSTART;TZID=America/Chicago:20250320T170000\n';
 
@@ -297,7 +299,7 @@ describe('known bugs', () => {
       ['CRLF + space', ';\r\n COUNT=5'],
       ['CRLF + tab', ';\r\n\tCOUNT=5'],
     ] as const) {
-      it.fails(`should unfold an RRULE folded with ${name}`, () => {
+      it(`should unfold an RRULE folded with ${name}`, () => {
         const set = RRuleSet.fromString(
           `${head}RRULE:FREQ=DAILY;BYHOUR=17;BYMINUTE=0${fold}`,
         );
@@ -306,7 +308,7 @@ describe('known bugs', () => {
       });
     }
 
-    it.fails('should unfold an RRULE folded several times', () => {
+    it('should unfold an RRULE folded several times', () => {
       const set = RRuleSet.fromString(
         `${head}RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;\n BYHOUR=9,12,15;\n BYMINUTE=0;COUNT=10`,
       );
@@ -314,7 +316,7 @@ describe('known bugs', () => {
       expect(set.all()).toHaveLength(10);
     });
 
-    it.fails('should unfold a DTSTART folded after the colon', () => {
+    it('should unfold a DTSTART folded after the colon', () => {
       const set = RRuleSet.fromString(
         'DTSTART;TZID=America/Chicago:\n 20250320T170000\nRRULE:FREQ=DAILY;COUNT=3',
       );
@@ -326,7 +328,7 @@ describe('known bugs', () => {
       ]);
     });
 
-    it.fails('should unfold an EXDATE folded after a comma', () => {
+    it('should unfold an EXDATE folded after a comma', () => {
       const set = RRuleSet.fromString(
         `${head}RRULE:FREQ=DAILY;COUNT=5\nEXDATE;TZID=America/Chicago:20250321T170000,\n 20250323T170000`,
       );
@@ -338,7 +340,7 @@ describe('known bugs', () => {
       ]);
     });
 
-    it.fails('should unfold an RDATE folded after a comma', () => {
+    it('should unfold an RDATE folded after a comma', () => {
       const set = RRuleSet.fromString(
         `${head}RRULE:FREQ=DAILY;COUNT=1\nRDATE;TZID=America/Chicago:20250325T170000,\n 20250326T170000`,
       );
@@ -347,6 +349,17 @@ describe('known bugs', () => {
         '20250320T170000',
         '20250325T170000',
         '20250326T170000',
+      ]);
+    });
+
+    it('should unfold inside a value in setFromString', () => {
+      const set = new RRuleSet(
+        new DtStart(DateTime.utc(2025, 3, 20, 17, 0, 0)),
+      ).setFromString('RRULE:FREQ=DAI\r\n LY;COUNT=2');
+
+      expect(set.all().map((d) => d.toString())).toEqual([
+        '20250320T170000Z',
+        '20250321T170000Z',
       ]);
     });
   });

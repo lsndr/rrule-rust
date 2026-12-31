@@ -1,4 +1,4 @@
-use std::{fmt, str::FromStr};
+use std::{borrow::Cow, fmt, str::FromStr};
 
 use super::property::{Error, Property};
 
@@ -18,14 +18,22 @@ impl Properties {
   pub fn from_str(str: &str) -> Result<Properties, Error> {
     let mut items = Vec::new();
 
-    for property_string in str.lines() {
-      let property_string = property_string.trim();
-
-      if property_string.is_empty() {
+    let mut lines = str.lines().peekable();
+    while let Some(line) = lines.next() {
+      if line.trim().is_empty() {
         continue;
       }
 
-      items.push(Property::from_string(property_string)?);
+      // RFC 5545 §3.1: remove the line break and exactly one space or tab.
+      // Keep treating blank lines as separators between properties.
+      let mut unfolded = Cow::Borrowed(line);
+      while let Some(continuation) =
+        lines.next_if(|line| line.starts_with([' ', '\t']) && !line.trim().is_empty())
+      {
+        unfolded.to_mut().push_str(&continuation[1..]);
+      }
+
+      items.push(Property::from_string(&unfolded)?);
     }
 
     Ok(Properties { items })
